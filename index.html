@@ -1639,6 +1639,7 @@ function modalCustomer(id){
       <div class="mgrid">
         <div><label>Handy (für WhatsApp)</label><input type="text" inputmode="tel" class="custPhone" data-id="${cu.id}" value="${escapeHtml(cu.phone||'')}" placeholder="079 123 45 67"></div>
         <div class="mtoggle"><label>Status</label><label class="switch"><input type="checkbox" class="custActive" data-id="${cu.id}" ${cu.active?'checked':''}><span class="slider"></span></label> <span>${cu.active?'aktiv':'inaktiv'}</span></div>
+        <div class="mtoggle"><label>Zahlung</label><label class="switch"><input type="checkbox" class="custNoPay" ${cu.noPay?'':'checked'}><span class="slider"></span></label> <span>${cu.noPay?'keine Zahlung (erscheint nicht in Zahlung)':'zahlt'}</span></div>
       </div>
       <label>Adresse (Strasse Nr, PLZ Ort)</label><input type="text" class="custAddress" data-id="${cu.id}" value="${escapeHtml(cu.address||'')}" placeholder="Hauptstrasse 1, 5272 Gansingen">
       ${geoInfo}
@@ -1663,6 +1664,7 @@ function modalCustomer(id){
       ['.custName','.custPhone'].forEach(s => q(s).addEventListener('blur', commitOnBlur));
       q('.custAddress').addEventListener('blur', () => { commitOnBlur(); ensureCustomerGeo(cu).then(ch => { if (ch) commit(); }); });
       q('.custActive').addEventListener('change', e => { cu.active = e.target.checked; commit(); });
+      q('.custNoPay').addEventListener('change', e => { if (e.target.checked) delete cu.noPay; else cu.noPay = true; commit(); });
       bindEstimate(root, cu, 'custEst');
       root.querySelectorAll('.pref-btn').forEach(b => b.addEventListener('click', e => { if(!cu.prefs) cu.prefs = {}; cu.prefs[e.currentTarget.dataset.cut] = Number(e.currentTarget.dataset.val); commit(); }));
       root.querySelectorAll('.tagRemove').forEach(b => b.addEventListener('click', e => { cu.groups = (cu.groups||[]).filter(g=>g!==e.currentTarget.dataset.tag); commit(); }));
@@ -2484,7 +2486,7 @@ function ensurePay(id){ if(!state.payments[id]) state.payments[id] = {status:"of
 function payPrice(o){ const p = state.payments[o.id]; if (p && p.amount != null && p.amount !== '' && isFinite(Number(p.amount))) return Number(p.amount); const a = animalById(o.animalId); return round5(effKg(o.customerId, o.animalId) * Number(a?.pricePerKg||0)); }
 function renderZahlung(){
   const animalId = ui.selectedAnimalId;
-  const ords = ordersForAnimal(animalId).filter(o=>o.status===ORDER_STATUS.ORDERED && customerById(o.customerId));
+  const ords = ordersForAnimal(animalId).filter(o=>o.status===ORDER_STATUS.ORDERED && customerById(o.customerId) && !customerById(o.customerId).noPay);
   let total=0, paid=0, offenSum=0;
   ords.forEach(o => { const p = payPrice(o); total += p; if (paymentOf(o.id).status==='bezahlt') paid += p; else offenSum += p; });
   const prog = dispoProgress(animalId);
