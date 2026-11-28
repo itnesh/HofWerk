@@ -678,7 +678,7 @@ let state = {
   orders: DEFAULT_ORDERS,
   allocations: {},
   routeOrder: {},
-  payments: {}, // orderId -> {status, method, date}  (status default 'offen')
+  payments: {}, // orderId -> {status, method, date, endKg?, amount?}  (endKg/amount = manuelle Korrektur in Zahlung)  (status default 'offen')
   dispoDone: {}, // animalId -> { cutId: true }
   settings: {},
   tourStart: {}
@@ -1064,11 +1064,14 @@ function doneAllocatedTotal(customerId, animalId){
   Object.keys(done).forEach(cutId => { if (done[cutId]) { const ca = alloc[cutId]||{}; Object.keys(ca).forEach(k => { if (isCustSlot(k, customerId, animalId)) sum += Number(ca[k] || 0); }); } });
   return sum;
 }
+// Effektive kg inkl. manueller Korrektur in Zahlung (payments[orderId].endKg hat Vorrang vor Dispo)
+function manualPay(customerId, animalId){ const o = orderFor(customerId, animalId); return o ? state.payments[o.id] : null; }
+function effKg(customerId, animalId){ const p = manualPay(customerId, animalId); if (p && p.endKg != null && p.endKg !== '' && isFinite(Number(p.endKg))) return Number(p.endKg); return doneAllocatedTotal(customerId, animalId); }
 // Schätzung kg je Kunde: Durchschnitt der bisherigen Bestellungen (ohne Absagen, ohne aktuelles Tier),
 // effektiv geliefert falls vorhanden, sonst bestellt. Ohne Historie: manuelle Schätzung beim Kunden.
 function custOrderAvg(custId, excludeAnimalId){
   const vals = state.orders.filter(o => o.customerId===custId && o.status===ORDER_STATUS.ORDERED && o.animalId!==excludeAnimalId && animalById(o.animalId))
-    .map(o => { const eff = doneAllocatedTotal(custId, o.animalId); return eff>0 ? eff : Number(o.orderedKg||0); })
+    .map(o => { const eff = effKg(custId, o.animalId); return eff>0 ? eff : Number(o.orderedKg||0); })
     .filter(v => v > 0);
   return vals.length ? {avg: Math.round(vals.reduce((a,b)=>a+b,0)/vals.length*2)/2, n: vals.length} : null;
 }
@@ -1604,11 +1607,11 @@ function custHistoryHtml(custId, currentAnimalId){
     .map(o => ({o, a: animalById(o.animalId)})).filter(r => r.a)
     .sort((x,y) => (y.a.slaughterdate||'').localeCompare(x.a.slaughterdate||''));
   const ord = rows.filter(r => r.o.status===ORDER_STATUS.ORDERED);
-  const totKg = ord.reduce((s,r) => { const eff = doneAllocatedTotal(custId, r.a.id); return s + (eff>0?eff:Number(r.o.orderedKg||0)); }, 0);
+  const totKg = ord.reduce((s,r) => { const eff = effKg(custId, r.a.id); return s + (eff>0?eff:Number(r.o.orderedKg||0)); }, 0);
   const head = `<h3 style="margin-top:16px;">Bestellübersicht <span class="foot-note" style="font-weight:400;">${ord.length}× bestellt${ord.length?' · '+fmt(totKg)+' kg total':''}</span></h3>`;
   if (!rows.length) return head + '<div class="foot-note">Noch keine Bestellungen.</div>';
   return head + `<table class="hist-table">${rows.map(({o,a}) => {
-    const eff = doneAllocatedTotal(custId, a.id);
+    const eff = effKg(custId, a.id);
     const kg = o.status===ORDER_STATUS.ORDERED ? (eff>0 ? fmt(eff)+' kg' : fmt(o.orderedKg)+' kg <span class="foot-note">bestellt</span>') : '<span class="foot-note">Absage</span>';
     return `<tr class="${o.status===ORDER_STATUS.DECLINED?'hist-no':''}${a.id===currentAnimalId?' hist-cur':''}"><td class="mono">${a.slaughterdate?fmtDate(a.slaughterdate):'-'}</td><td>${escapeHtml(a.name)}</td><td class="mono" style="text-align:right;">${kg}</td></tr>`; }).join('')}</table>`;
 }
@@ -2331,7 +2334,7 @@ function renderTour(){
   const stops = tourStops(animalId, ui.tourRoute);
   const open = stops.filter(o=>!o.delivered);
   const next = open[0];
-  const price = o => round5(doneAllocatedTotal(o.customerId, animalId) * Number(animal?.pricePerKg||0));
+  const price = o => payPrice(o);
   const openAddr = open.map(o=>customerById(o.customerId).address).filter(Boolean).filter((a,i,arr)=>i===0 || a.toLowerCase()!==arr[i-1].toLowerCase());
   const fullTourUrl = openAddr.length ? mapsDirUrl(openAddr[Math.min(openAddr.length,10)-1], openAddr.slice(0, Math.min(openAddr.length,10)-1)) : null;
   const startVal = state.tourStart[tourKey] || '';
@@ -2353,13 +2356,13 @@ function renderTour(){
       ${next.routeComment ? `<div class="tour-hint">⚠ ${escapeHtml(next.routeComment)}</div>` : ''}
       <div class="tour-facts">
         <div><div class="l">Bestellt</div><div class="v">${fmt(next.orderedKg)} kg</div></div>
-        <div><div class="l">Effektiv</div><div class="v">${fmt(doneAllocatedTotal(next.customerId, animalId))} kg</div></div>
+        <div><div class="l">Effektiv</div><div class="v">${fmt(effKg(next.customerId, animalId))} kg</div></div>
         <div><div class="l">Betrag</div><div class="v">CHF ${fmtChf(price(next))}</div></div>
         <div><div class="l">Zahlung</div><div class="v" style="color:${pay.status==='bezahlt'?'var(--green)':'var(--orange)'};">${pay.status}${pay.method?' · '+escapeHtml(pay.method):''}</div></div>
         ${fk ? `<div><div class="l">Fleischkäse</div><div class="v">${fk} Stk</div></div>` : ''}
       </div>
       ${depotGuests(next).length ? `<div class="tour-depot"><div class="l">📦 Hier auch deponieren</div>${depotGuests(next).map(g => { const gc = customerById(g.customerId); const gp = paymentOf(g.id); const gfk = Number(g.fkWishCount||0);
-        return `<div class="td-row"><span class="nm">${escapeHtml(gc.name)}<br><span class="sub">${fmt(doneAllocatedTotal(g.customerId, animalId))} kg${gfk?' · FK '+gfk+' Stk':''} · CHF ${fmtChf(price(g))} · ${gp.status}${g.routeComment?' · ⚠ '+escapeHtml(g.routeComment):''}</span></span>
+        return `<div class="td-row"><span class="nm">${escapeHtml(gc.name)}<br><span class="sub">${fmt(effKg(g.customerId, animalId))} kg${gfk?' · FK '+gfk+' Stk':''} · CHF ${fmtChf(price(g))} · ${gp.status}${g.routeComment?' · ⚠ '+escapeHtml(g.routeComment):''}</span></span>
           ${gc.phone ? `<button class="btn-icon waDepot" data-order="${g.id}" title="WhatsApp: liegt bereit" style="font-size:17px;">💬</button>` : ''}</div>`; }).join('')}</div>` : ''}
       <div class="tour-actions">
         <a class="ta-nav ${cu.address?'':'disabled'}" href="${cu.address?mapsDirUrl(cu.address):'#'}" target="_blank">➤ Navigation</a>
@@ -2478,7 +2481,7 @@ function startArrivalWatch(next){
 }
 // ---------- TAB: ZAHLUNG ----------
 function ensurePay(id){ if(!state.payments[id]) state.payments[id] = {status:"offen", method:"", date:""}; return state.payments[id]; }
-function payPrice(o){ const a = animalById(o.animalId); return round5(doneAllocatedTotal(o.customerId, o.animalId) * Number(a?.pricePerKg||0)); }
+function payPrice(o){ const p = state.payments[o.id]; if (p && p.amount != null && p.amount !== '' && isFinite(Number(p.amount))) return Number(p.amount); const a = animalById(o.animalId); return round5(effKg(o.customerId, o.animalId) * Number(a?.pricePerKg||0)); }
 function renderZahlung(){
   const animalId = ui.selectedAnimalId;
   const ords = ordersForAnimal(animalId).filter(o=>o.status===ORDER_STATUS.ORDERED && customerById(o.customerId));
@@ -2511,7 +2514,7 @@ function renderZahlung(){
       const cu = customerById(o.customerId), pay = paymentOf(o.id);
       return `<div class="list-row" data-id="${o.id}">
         <div class="lr-main"><div class="lr-name">${escapeHtml(cu.name)}</div>
-          <div class="lr-sub mono">${fmt(doneAllocatedTotal(o.customerId, animalId))} kg${pay.method?' · '+escapeHtml(pay.method):''}${pay.date?' · '+fmtDate(pay.date):''}</div></div>
+          <div class="lr-sub mono">${fmt(effKg(o.customerId, animalId))} kg${pay.endKg!=null||pay.amount!=null?' · manuell':''}${pay.method?' · '+escapeHtml(pay.method):''}${pay.date?' · '+fmtDate(pay.date):''}</div></div>
         <div class="lr-right"><span class="mono" style="font-weight:800;">CHF ${fmtChf(payPrice(o))}</span>
           <span class="chip ${pay.status==='bezahlt'?'chip-green':'chip-orange'}">${pay.status}</span><span class="lr-chev">›</span></div>
       </div>`; }).join('') || '<div class="empty">Keine Einträge gefunden.</div>');
@@ -2530,9 +2533,14 @@ function modalPayment(orderId){
     body: `
       <div class="tour-facts" style="grid-template-columns:1fr 1fr 1fr;">
         <div><div class="l">Bestellt</div><div class="v">${fmt(o.orderedKg)} kg</div></div>
-        <div><div class="l">Effektiv</div><div class="v">${fmt(doneAllocatedTotal(o.customerId, o.animalId))} kg</div></div>
+        <div><div class="l">Effektiv</div><div class="v">${fmt(effKg(o.customerId, o.animalId))} kg</div></div>
         <div><div class="l">Betrag</div><div class="v">CHF ${fmtChf(payPrice(o))}</div></div>
       </div>
+      <div class="mgrid" style="margin-bottom:14px;">
+        <div><label>End-kg (manuell)</label><input type="number" step="0.1" min="0" class="mono payEndKg" value="${pay.endKg!=null?pay.endKg:''}" placeholder="Dispo: ${fmt(doneAllocatedTotal(o.customerId, o.animalId))}"></div>
+        <div><label>Betrag CHF (manuell)</label><input type="number" step="0.05" min="0" class="mono payAmount" value="${pay.amount!=null?pay.amount:''}" placeholder="auto: kg × ${fmt(Number(animalById(o.animalId)?.pricePerKg||0))}"></div>
+      </div>
+      <p class="foot-note" style="margin:-8px 0 12px;">Leer = automatisch aus Dispo. Betrag leer = End-kg × Preis/kg des Tiers.</p>
       ${pay.status!=='bezahlt' ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
         ${['Bar','Twint','Überweisung'].map(m=>`<button class="btn btn-green mPayNow" data-m="${m}">✓ Bezahlt ${m}</button>`).join('')}
       </div>` : ''}
@@ -2548,6 +2556,11 @@ function modalPayment(orderId){
       q('.payMethod').addEventListener('change', e => { ensurePay(o.id).method = e.target.value; commit(); });
       q('.payDate').addEventListener('input', e => { ensurePay(o.id).date = e.target.value; commitTyping(); });
       q('.payDate').addEventListener('blur', commitOnBlur);
+      const setNum = (key, v) => { const p = ensurePay(o.id); if (v === '' || !isFinite(Number(v))) delete p[key]; else p[key] = Math.round(Number(v)*100)/100; };
+      q('.payEndKg').addEventListener('input', e => { setNum('endKg', e.target.value); commitTyping(); });
+      q('.payEndKg').addEventListener('blur', commitOnBlur);
+      q('.payAmount').addEventListener('input', e => { setNum('amount', e.target.value); commitTyping(); });
+      q('.payAmount').addEventListener('blur', commitOnBlur);
     }
   };
 }
