@@ -2507,7 +2507,10 @@ function renderZahlung(){
   const animalId = ui.selectedAnimalId;
   const ords = ordersForAnimal(animalId).filter(o=>o.status===ORDER_STATUS.ORDERED && customerById(o.customerId) && !customerById(o.customerId).noPay);
   const sum = {ungeliefert:0, geliefert:0, bezahlt:0}, cnt = {ungeliefert:0, geliefert:0, bezahlt:0};
-  ords.forEach(o => { const st = payStatus(o); sum[st] += payPrice(o); cnt[st]++; });
+  const byMethod = {};
+  ords.forEach(o => { const st = payStatus(o); const pr = payPrice(o); sum[st] += pr; cnt[st]++; if (st==='bezahlt') { const m = paymentOf(o.id).method || 'ohne Methode'; byMethod[m] = (byMethod[m]||0) + pr; } });
+  const methodHtml = ['Bar','Twint','Überweisung', ...Object.keys(byMethod).filter(m=>!['Bar','Twint','Überweisung'].includes(m))]
+    .map(m => `<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;"><span>${escapeHtml(m)}</span><span class="mono">CHF ${fmtChf(byMethod[m]||0)}</span></div>`).join('');
   const prog = dispoProgress(animalId);
   const progHtml = prog.total === 0 ? '' : (prog.done < prog.total
     ? `<div class="warn">Dispo nicht abgeschlossen: ${prog.done} von ${prog.total} Fleischteilen erledigt. Beträge sind provisorisch (nur erledigte Teile gerechnet).</div>`
@@ -2517,7 +2520,7 @@ function renderZahlung(){
     <div class="kpi-row">
       <div class="kpi"><div class="label">Ungeliefert (${cnt.ungeliefert})</div><div class="value" style="color:var(--sub-2);">CHF ${fmtChf(sum.ungeliefert)}</div></div>
       <div class="kpi"><div class="label">Geliefert, Rechnung offen (${cnt.geliefert})</div><div class="value" style="color:var(--orange);">CHF ${fmtChf(sum.geliefert)}</div></div>
-      <div class="kpi"><div class="label">Bezahlt (${cnt.bezahlt})</div><div class="value" style="color:var(--green);">CHF ${fmtChf(sum.bezahlt)}</div></div>
+      <div class="kpi"><div class="label">Bezahlt (${cnt.bezahlt})</div><div class="value" style="color:var(--green);">CHF ${fmtChf(sum.bezahlt)}</div><div style="margin-top:6px;color:var(--sub-2);">${methodHtml}</div></div>
     </div>
     ${progHtml}
     <div class="panel">
