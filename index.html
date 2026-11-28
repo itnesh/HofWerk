@@ -1103,6 +1103,10 @@ function waPayText(o){
   return waPayTemplate().replace(/\{(name|tier|bestelltKg|effektivKg|betrag)\}/g, (m,k) => vals[k]);
 }
 function waPayUrl(o){ const cu = customerById(o.customerId); return waLink(waNumber(cu.phone), waPayText(o)); }
+function canWaPay(o){ const st = payStatus(o); return st==='ungeliefert' || st==='geliefert'; }
+// WhatsApp öffnen und als verschickt merken (Zeitpunkt des Klicks)
+function sendWaPay(o){ const url = waPayUrl(o); ensurePay(o.id).waSentAt = new Date().toISOString(); commit(); openWa(url); }
+function waSentStyle(o){ return (state.payments[o.id]||{}).waSentAt ? 'background:var(--green);border-radius:50%;' : ''; }
 function animalCutsList(animalId){ return state.animalCuts[animalId] || []; }
 
 // ---------- AUTO-ALLOCATION (zweistufig) ----------
@@ -2532,11 +2536,11 @@ function renderZahlung(){
         <div class="lr-main"><div class="lr-name">${escapeHtml(cu.name)}</div>
           <div class="lr-sub mono">${fmt(effKg(o.customerId, animalId))} kg${pay.endKg!=null||pay.amount!=null?' · manuell':''}${pay.method?' · '+escapeHtml(pay.method):''}${pay.date?' · '+fmtDate(pay.date):''}</div></div>
         <div class="lr-right"><span class="mono" style="font-weight:800;">CHF ${fmtChf(payPrice(o))}</span>
-          ${payStatus(o)==='ungeliefert' && cu.phone ? `<button class="btn-icon zWa" data-id="${o.id}" title="WhatsApp mit kg und Betrag" style="font-size:17px;">💬</button>` : ''}
+          ${canWaPay(o) && cu.phone ? `<button class="btn-icon zWa" data-id="${o.id}" title="${pay.waSentAt?'WhatsApp verschickt '+fmtDate(pay.waSentAt.slice(0,10)):'WhatsApp mit kg und Betrag'}" style="font-size:17px;${waSentStyle(o)}">💬</button>` : ''}
           <span class="chip ${PAY_CHIP[payStatus(o)]}">${payStatus(o)}</span><span class="lr-chev">›</span></div>
       </div>`; }).join('') || '<div class="empty">Keine Einträge gefunden.</div>');
     document.querySelectorAll('#listBody .list-row').forEach(r=>r.addEventListener('click', e=>openModal('payment', e.currentTarget.dataset.id)));
-    document.querySelectorAll('#listBody .zWa').forEach(b=>b.addEventListener('click', e=>{ e.stopPropagation(); const o = state.orders.find(x=>x.id===e.currentTarget.dataset.id); if (o) openWa(waPayUrl(o)); }));
+    document.querySelectorAll('#listBody .zWa').forEach(b=>b.addEventListener('click', e=>{ e.stopPropagation(); const o = state.orders.find(x=>x.id===e.currentTarget.dataset.id); if (o) sendWaPay(o); }));
   };
   fill();
   bindToolbar(fill);
@@ -2560,7 +2564,7 @@ function modalPayment(orderId){
         <div><label>Betrag CHF (manuell)</label><input type="number" step="0.05" min="0" class="mono payAmount" value="${pay.amount!=null?pay.amount:''}" placeholder="auto: kg × ${fmt(Number(animalById(o.animalId)?.pricePerKg||0))}"></div>
       </div>
       <p class="foot-note" style="margin:-8px 0 12px;">Leer = automatisch aus Dispo. Betrag leer = End-kg × Preis/kg des Tiers.</p>
-      ${payStatus(o)==='ungeliefert' ? (cu.phone ? `<div style="margin-bottom:12px;"><button class="btn mWaPay" type="button">💬 WhatsApp mit kg und Betrag senden</button></div>` : '<div class="foot-note" style="margin-bottom:12px;">Keine Handynummer hinterlegt - WhatsApp nicht möglich.</div>') : ''}
+      ${canWaPay(o) ? (cu.phone ? `<div style="margin-bottom:12px;"><button class="btn ${pay.waSentAt?'btn-green':''} mWaPay" type="button">💬 ${pay.waSentAt?'WhatsApp verschickt '+fmtDate(pay.waSentAt.slice(0,10))+' - erneut senden':'WhatsApp mit kg und Betrag senden'}</button></div>` : '<div class="foot-note" style="margin-bottom:12px;">Keine Handynummer hinterlegt - WhatsApp nicht möglich.</div>') : ''}
       ${payStatus(o)!=='bezahlt' ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
         ${['Bar','Twint','Überweisung'].map(m=>`<button class="btn btn-green mPayNow" data-m="${m}">✓ Bezahlt ${m}</button>`).join('')}
       </div>` : ''}
@@ -2574,7 +2578,7 @@ function modalPayment(orderId){
       root.querySelectorAll('.mPayNow').forEach(b=>b.addEventListener('click', e => { const p = ensurePay(o.id); p.status='bezahlt'; p.method=e.currentTarget.dataset.m; p.date = p.date || today; commit(); }));
       q('.payStatus').addEventListener('change', e => { const p = ensurePay(o.id); p.status = e.target.value; if (p.status==='bezahlt' && !p.date) p.date = today; commit(); });
       q('.payMethod').addEventListener('change', e => { ensurePay(o.id).method = e.target.value; commit(); });
-      const wb = q('.mWaPay'); if (wb) wb.addEventListener('click', () => openWa(waPayUrl(o)));
+      const wb = q('.mWaPay'); if (wb) wb.addEventListener('click', () => sendWaPay(o));
       q('.payDate').addEventListener('input', e => { ensurePay(o.id).date = e.target.value; commitTyping(); });
       q('.payDate').addEventListener('blur', commitOnBlur);
       const setNum = (key, v) => { const p = ensurePay(o.id); if (v === '' || !isFinite(Number(v))) delete p[key]; else p[key] = Math.round(Number(v)*100)/100; };
