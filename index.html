@@ -678,7 +678,7 @@ let state = {
   orders: DEFAULT_ORDERS,
   allocations: {},
   routeOrder: {},
-  payments: {}, // orderId -> {status, method, date, endKg?, amount?}  (endKg/amount = manuelle Korrektur in Zahlung)  (status default 'offen')
+  payments: {}, // orderId -> {status, method, date, endKg?, amount?}  (endKg/amount = manuelle Korrektur in Zahlung)  (status: ungeliefert|geliefert|bezahlt, default 'ungeliefert')
   dispoDone: {}, // animalId -> { cutId: true }
   settings: {},
   tourStart: {}
@@ -890,6 +890,7 @@ function migrateState(){
       o.fkWishCount = o.fkWishKg !== undefined ? Math.round(Number(o.fkWishKg||0) / fkPiece) : 0;
     }
   });
+  Object.values(state.payments||{}).forEach(p => { if (p && (!p.status || p.status === 'offen')) p.status = 'ungeliefert'; });
   (state.customers||[]).forEach(c => {
     if (c.active === undefined) c.active = true;
     if (!c.groups) c.groups = [];
@@ -1089,7 +1090,19 @@ function dispoProgress(animalId){
   return {done: active.filter(cid=>done[cid]).length, total: active.length};
 }
 const round5 = chf => Math.round(chf * 20) / 20; // auf 5 Rappen
-function paymentOf(orderId){ return state.payments[orderId] || {status:"offen", method:"", date:""}; }
+function paymentOf(orderId){ return state.payments[orderId] || {status:"ungeliefert", method:"", date:""}; }
+// Zahlungsstatus: ungeliefert -> geliefert -> bezahlt. Auf der Tour als geliefert markiert = geliefert.
+const PAY_STATUS = ['ungeliefert','geliefert','bezahlt'];
+const PAY_CHIP = {ungeliefert:'chip-grey', geliefert:'chip-orange', bezahlt:'chip-green'};
+function payStatus(o){ const s = (state.payments[o.id]||{}).status; if (s==='bezahlt') return 'bezahlt'; if (s==='geliefert' || o.delivered) return 'geliefert'; return 'ungeliefert'; }
+const WA_PAY_TEMPLATE_DEFAULT = "Hallo {name}, hier ist dein Fleisch vom Hof Bannhalde ({tier}).\nBestellt: {bestelltKg} kg\nEffektiv: {effektivKg} kg\nBetrag: CHF {betrag}\nLiebe Grüsse";
+function waPayTemplate(){ return (state.settings && state.settings.waPayTemplate) || WA_PAY_TEMPLATE_DEFAULT; }
+function waPayText(o){
+  const cu = customerById(o.customerId), a = animalById(o.animalId);
+  const vals = {name: cu ? cu.name.trim() : '', tier: a ? a.name : '', bestelltKg: fmt(Number(o.orderedKg||0)), effektivKg: fmt(effKg(o.customerId, o.animalId)), betrag: fmtChf(payPrice(o))};
+  return waPayTemplate().replace(/\{(name|tier|bestelltKg|effektivKg|betrag)\}/g, (m,k) => vals[k]);
+}
+function waPayUrl(o){ const cu = customerById(o.customerId); return waLink(waNumber(cu.phone), waPayText(o)); }
 function animalCutsList(animalId){ return state.animalCuts[animalId] || []; }
 
 // ---------- AUTO-ALLOCATION (zweistufig) ----------
@@ -1368,7 +1381,7 @@ function closeModal(){ ui.modal = null; renderModal(); render(); }
 function renderModal(){
   const root = document.getElementById('modalRoot');
   if (!ui.modal) { root.innerHTML = ''; document.body.classList.remove('modal-open'); return; }
-  const builders = { customer: modalCustomer, order: modalOrder, payment: modalPayment, animal: modalAnimal, route: modalRoute };
+  const builders = { customer: modalCustomer, order: modalOrder, payment: modalPayment, animal: modalAnimal, route: modalRoute, waTemplate: modalWaTemplate };
   const m = builders[ui.modal.type] && builders[ui.modal.type](ui.modal.id);
   if (!m) { ui.modal = null; root.innerHTML = ''; document.body.classList.remove('modal-open'); return; }
   // Scrollposition im Popup beibehalten, wenn dasselbe Popup neu gezeichnet wird
@@ -2360,11 +2373,11 @@ function renderTour(){
         <div><div class="l">Bestellt</div><div class="v">${fmt(next.orderedKg)} kg</div></div>
         <div><div class="l">Effektiv</div><div class="v">${fmt(effKg(next.customerId, animalId))} kg</div></div>
         <div><div class="l">Betrag</div><div class="v">CHF ${fmtChf(price(next))}</div></div>
-        <div><div class="l">Zahlung</div><div class="v" style="color:${pay.status==='bezahlt'?'var(--green)':'var(--orange)'};">${pay.status}${pay.method?' · '+escapeHtml(pay.method):''}</div></div>
+        <div><div class="l">Zahlung</div><div class="v" style="color:${payStatus(next)==='bezahlt'?'var(--green)':'var(--orange)'};">${payStatus(next)}${pay.method?' · '+escapeHtml(pay.method):''}</div></div>
         ${fk ? `<div><div class="l">Fleischkäse</div><div class="v">${fk} Stk</div></div>` : ''}
       </div>
       ${depotGuests(next).length ? `<div class="tour-depot"><div class="l">📦 Hier auch deponieren</div>${depotGuests(next).map(g => { const gc = customerById(g.customerId); const gp = paymentOf(g.id); const gfk = Number(g.fkWishCount||0);
-        return `<div class="td-row"><span class="nm">${escapeHtml(gc.name)}<br><span class="sub">${fmt(effKg(g.customerId, animalId))} kg${gfk?' · FK '+gfk+' Stk':''} · CHF ${fmtChf(price(g))} · ${gp.status}${g.routeComment?' · ⚠ '+escapeHtml(g.routeComment):''}</span></span>
+        return `<div class="td-row"><span class="nm">${escapeHtml(gc.name)}<br><span class="sub">${fmt(effKg(g.customerId, animalId))} kg${gfk?' · FK '+gfk+' Stk':''} · CHF ${fmtChf(price(g))} · ${payStatus(g)}${g.routeComment?' · ⚠ '+escapeHtml(g.routeComment):''}</span></span>
           ${gc.phone ? `<button class="btn-icon waDepot" data-order="${g.id}" title="WhatsApp: liegt bereit" style="font-size:17px;">💬</button>` : ''}</div>`; }).join('')}</div>` : ''}
       <div class="tour-actions">
         <a class="ta-nav ${cu.address?'':'disabled'}" href="${cu.address?mapsDirUrl(cu.address):'#'}" target="_blank">➤ Navigation</a>
@@ -2482,13 +2495,14 @@ function startArrivalWatch(next){
   geoWatchId = navigator.geolocation.watchPosition(update, () => {}, {enableHighAccuracy:true, maximumAge:15000, timeout:20000});
 }
 // ---------- TAB: ZAHLUNG ----------
-function ensurePay(id){ if(!state.payments[id]) state.payments[id] = {status:"offen", method:"", date:""}; return state.payments[id]; }
+function ensurePay(id){ if(!state.payments[id]) state.payments[id] = {status:"ungeliefert", method:"", date:""}; return state.payments[id]; }
 function payPrice(o){ const p = state.payments[o.id]; if (p && p.amount != null && p.amount !== '' && isFinite(Number(p.amount))) return Number(p.amount); const a = animalById(o.animalId); return round5(effKg(o.customerId, o.animalId) * Number(a?.pricePerKg||0)); }
 function renderZahlung(){
+  if (ui.zahlungFilter==='offen') ui.zahlungFilter='alle';
   const animalId = ui.selectedAnimalId;
   const ords = ordersForAnimal(animalId).filter(o=>o.status===ORDER_STATUS.ORDERED && customerById(o.customerId) && !customerById(o.customerId).noPay);
-  let total=0, paid=0, offenSum=0;
-  ords.forEach(o => { const p = payPrice(o); total += p; if (paymentOf(o.id).status==='bezahlt') paid += p; else offenSum += p; });
+  const sum = {ungeliefert:0, geliefert:0, bezahlt:0}, cnt = {ungeliefert:0, geliefert:0, bezahlt:0};
+  ords.forEach(o => { const st = payStatus(o); sum[st] += payPrice(o); cnt[st]++; });
   const prog = dispoProgress(animalId);
   const progHtml = prog.total === 0 ? '' : (prog.done < prog.total
     ? `<div class="warn">Dispo nicht abgeschlossen: ${prog.done} von ${prog.total} Fleischteilen erledigt. Beträge sind provisorisch (nur erledigte Teile gerechnet).</div>`
@@ -2496,34 +2510,37 @@ function renderZahlung(){
   const el = document.getElementById('tabContent');
   el.innerHTML = `
     <div class="kpi-row">
-      <div class="kpi"><div class="label">Total</div><div class="value">CHF ${fmtChf(total)}</div></div>
-      <div class="kpi"><div class="label">Bezahlt</div><div class="value" style="color:var(--green);">CHF ${fmtChf(paid)}</div></div>
-      <div class="kpi"><div class="label">Offen</div><div class="value" style="color:var(--orange);">CHF ${fmtChf(offenSum)}</div></div>
+      <div class="kpi"><div class="label">Ungeliefert (${cnt.ungeliefert})</div><div class="value" style="color:var(--sub-2);">CHF ${fmtChf(sum.ungeliefert)}</div></div>
+      <div class="kpi"><div class="label">Geliefert, Rechnung offen (${cnt.geliefert})</div><div class="value" style="color:var(--orange);">CHF ${fmtChf(sum.geliefert)}</div></div>
+      <div class="kpi"><div class="label">Bezahlt (${cnt.bezahlt})</div><div class="value" style="color:var(--green);">CHF ${fmtChf(sum.bezahlt)}</div></div>
     </div>
     ${progHtml}
     <div class="panel">
-      <div class="panel-head"><h2>Zahlungen</h2></div>
+      <div class="panel-head"><h2>Zahlungen</h2><button class="btn btn-sm" id="waTplBtn" type="button">💬 WhatsApp-Vorlage</button></div>
       ${listToolbar([
         {type:'search', key:'zSearch', placeholder:'Suche Name, Adresse, Gruppe…'},
-        {type:'select', key:'zahlungFilter', options:[{v:'alle',l:'Alle Status'},{v:'offen',l:'Offen'},{v:'bezahlt',l:'Bezahlt'}]}
+        {type:'select', key:'zahlungFilter', options:[{v:'alle',l:'Alle Status'},{v:'ungeliefert',l:'Ungeliefert'},{v:'geliefert',l:'Geliefert'},{v:'bezahlt',l:'Bezahlt'}]}
       ])}
       <div id="listBody"></div>
     </div>`;
   const fill = () => {
     const list = ords.slice().sort((a,b)=>customerById(a.customerId).name.localeCompare(customerById(b.customerId).name,'de'))
-      .filter(o => custMatches(customerById(o.customerId), ui.zSearch) && (ui.zahlungFilter==='alle' || paymentOf(o.id).status===ui.zahlungFilter));
+      .filter(o => custMatches(customerById(o.customerId), ui.zSearch) && (ui.zahlungFilter==='alle' || payStatus(o)===ui.zahlungFilter));
     document.getElementById('listBody').innerHTML = `<div class="list-count">${list.length} Einträge</div>` + (list.map(o => {
       const cu = customerById(o.customerId), pay = paymentOf(o.id);
       return `<div class="list-row" data-id="${o.id}">
         <div class="lr-main"><div class="lr-name">${escapeHtml(cu.name)}</div>
           <div class="lr-sub mono">${fmt(effKg(o.customerId, animalId))} kg${pay.endKg!=null||pay.amount!=null?' · manuell':''}${pay.method?' · '+escapeHtml(pay.method):''}${pay.date?' · '+fmtDate(pay.date):''}</div></div>
         <div class="lr-right"><span class="mono" style="font-weight:800;">CHF ${fmtChf(payPrice(o))}</span>
-          <span class="chip ${pay.status==='bezahlt'?'chip-green':'chip-orange'}">${pay.status}</span><span class="lr-chev">›</span></div>
+          ${payStatus(o)==='ungeliefert' && cu.phone ? `<button class="btn-icon zWa" data-id="${o.id}" title="WhatsApp mit kg und Betrag" style="font-size:17px;">💬</button>` : ''}
+          <span class="chip ${PAY_CHIP[payStatus(o)]}">${payStatus(o)}</span><span class="lr-chev">›</span></div>
       </div>`; }).join('') || '<div class="empty">Keine Einträge gefunden.</div>');
     document.querySelectorAll('#listBody .list-row').forEach(r=>r.addEventListener('click', e=>openModal('payment', e.currentTarget.dataset.id)));
+    document.querySelectorAll('#listBody .zWa').forEach(b=>b.addEventListener('click', e=>{ e.stopPropagation(); const o = state.orders.find(x=>x.id===e.currentTarget.dataset.id); if (o) openWa(waPayUrl(o)); }));
   };
   fill();
   bindToolbar(fill);
+  document.getElementById('waTplBtn').addEventListener('click', () => openModal('waTemplate', 'pay'));
 }
 function modalPayment(orderId){
   const o = state.orders.find(x=>x.id===orderId); if (!o) return null;
@@ -2543,11 +2560,12 @@ function modalPayment(orderId){
         <div><label>Betrag CHF (manuell)</label><input type="number" step="0.05" min="0" class="mono payAmount" value="${pay.amount!=null?pay.amount:''}" placeholder="auto: kg × ${fmt(Number(animalById(o.animalId)?.pricePerKg||0))}"></div>
       </div>
       <p class="foot-note" style="margin:-8px 0 12px;">Leer = automatisch aus Dispo. Betrag leer = End-kg × Preis/kg des Tiers.</p>
-      ${pay.status!=='bezahlt' ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+      ${payStatus(o)==='ungeliefert' ? (cu.phone ? `<div style="margin-bottom:12px;"><button class="btn mWaPay" type="button">💬 WhatsApp mit kg und Betrag senden</button></div>` : '<div class="foot-note" style="margin-bottom:12px;">Keine Handynummer hinterlegt - WhatsApp nicht möglich.</div>') : ''}
+      ${payStatus(o)!=='bezahlt' ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
         ${['Bar','Twint','Überweisung'].map(m=>`<button class="btn btn-green mPayNow" data-m="${m}">✓ Bezahlt ${m}</button>`).join('')}
       </div>` : ''}
       <div class="mgrid">
-        <div><label>Status</label><select class="payStatus"><option value="offen" ${pay.status==='offen'?'selected':''}>offen</option><option value="bezahlt" ${pay.status==='bezahlt'?'selected':''}>bezahlt</option></select></div>
+        <div><label>Status</label><select class="payStatus">${PAY_STATUS.map(st=>`<option value="${st}" ${payStatus(o)===st?'selected':''}>${st}</option>`).join('')}</select></div>
         <div><label>Methode</label><select class="payMethod"><option value="">-</option>${['Bar','Twint','Überweisung'].map(m=>`<option value="${m}" ${pay.method===m?'selected':''}>${m}</option>`).join('')}</select></div>
         <div><label>Datum</label><input type="date" class="payDate" value="${pay.date||''}"></div>
       </div>`,
@@ -2556,6 +2574,7 @@ function modalPayment(orderId){
       root.querySelectorAll('.mPayNow').forEach(b=>b.addEventListener('click', e => { const p = ensurePay(o.id); p.status='bezahlt'; p.method=e.currentTarget.dataset.m; p.date = p.date || today; commit(); }));
       q('.payStatus').addEventListener('change', e => { const p = ensurePay(o.id); p.status = e.target.value; if (p.status==='bezahlt' && !p.date) p.date = today; commit(); });
       q('.payMethod').addEventListener('change', e => { ensurePay(o.id).method = e.target.value; commit(); });
+      const wb = q('.mWaPay'); if (wb) wb.addEventListener('click', () => openWa(waPayUrl(o)));
       q('.payDate').addEventListener('input', e => { ensurePay(o.id).date = e.target.value; commitTyping(); });
       q('.payDate').addEventListener('blur', commitOnBlur);
       const setNum = (key, v) => { const p = ensurePay(o.id); if (v === '' || !isFinite(Number(v))) delete p[key]; else p[key] = Math.round(Number(v)*100)/100; };
@@ -2563,6 +2582,23 @@ function modalPayment(orderId){
       q('.payEndKg').addEventListener('blur', commitOnBlur);
       q('.payAmount').addEventListener('input', e => { setNum('amount', e.target.value); commitTyping(); });
       q('.payAmount').addEventListener('blur', commitOnBlur);
+    }
+  };
+}
+
+function modalWaTemplate(){
+  const ex = ordersForAnimal(ui.selectedAnimalId).find(o => o.status===ORDER_STATUS.ORDERED && customerById(o.customerId));
+  return {
+    title: 'WhatsApp-Vorlage Zahlung',
+    body: `<p class="foot-note" style="margin:0 0 8px;">Platzhalter: <span class="mono">{name} {tier} {bestelltKg} {effektivKg} {betrag}</span></p>
+      <textarea class="waTpl" rows="8" style="width:100%;font-family:inherit;">${escapeHtml(waPayTemplate())}</textarea>
+      <div style="display:flex;gap:8px;margin:8px 0 12px;"><button class="btn btn-sm waTplReset" type="button">Standard wiederherstellen</button></div>
+      ${ex ? `<label>Vorschau (${escapeHtml(customerById(ex.customerId).name)})</label><div class="waPrev foot-note" style="white-space:pre-wrap;border:1px solid var(--line,#ddd);border-radius:8px;padding:10px;">${escapeHtml(waPayText(ex))}</div>` : ''}`,
+    bind: root => {
+      const ta = root.querySelector('.waTpl'), prev = root.querySelector('.waPrev');
+      ta.addEventListener('input', e => { state.settings.waPayTemplate = e.target.value; if (prev && ex) prev.textContent = waPayText(ex); commitTyping(); });
+      ta.addEventListener('blur', commitOnBlur);
+      root.querySelector('.waTplReset').addEventListener('click', () => { delete state.settings.waPayTemplate; commit(); });
     }
   };
 }
