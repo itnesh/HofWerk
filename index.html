@@ -158,14 +158,49 @@
   .kpi-clickable{cursor:pointer;transition:border-color .15s, box-shadow .15s;}
   .kpi-clickable:hover{border-color:var(--sub-2);}
   .kpi-active{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft);}
-  .d2-steps{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;}
-  .d2-table th,.d2-table td{padding:5px 6px;vertical-align:middle;}
-  .d2-table input{width:56px;padding:5px 6px;text-align:center;}
-  .d2-table input.d2Kg{width:84px;text-align:right;}
+  /* Zahlenfelder ohne Pfeile */
+  input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+  input[type=number]{-moz-appearance:textfield;appearance:textfield;}
+  td input[type=text]:not(.d2Cell):not(.d2Kg){min-width:140px;}
+  td input[type=date]{min-width:150px;}
+  .kind-ic{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 5px;border-radius:7px;font-size:12px;font-weight:800;line-height:1;flex-shrink:0;vertical-align:middle;}
+  .inv-name{display:flex;align-items:center;gap:8px;}
+  .inv-num{width:92px !important;text-align:center;}
+  tr.inv-group td{padding-top:16px !important;font-weight:700;font-size:13px;border-bottom:none !important;}
+  .d2-steps{display:flex;align-items:center;gap:0;margin:0 0 14px;flex-wrap:wrap;}
+  .d2-step{display:inline-flex;align-items:center;gap:8px;border:0;background:#fff;box-shadow:var(--shadow-sm);border-radius:999px;padding:8px 16px 8px 8px;font-weight:700;font-size:14px;color:var(--sub);cursor:pointer;}
+  .d2-step.on{background:#1F2A24;color:#fff;}
+  .d2-step-n{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:#EEF1EF;color:#1F2A24;font-size:12px;}
+  .d2-step.on .d2-step-n{background:#fff;color:#1F2A24;}
+  .d2-step.done .d2-step-n{background:var(--accent);color:#fff;}
+  .d2-step-line{width:24px;height:2px;background:#DDE3DF;}
+  .d2-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--sub-2);margin:-4px 0 10px;align-items:center;}
+  .d2-legend span{display:inline-flex;align-items:center;gap:5px;}
+  .d2-lg-prop,.d2-lg-fix{font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:26px;height:22px;border-radius:7px;font-size:12px;background:#fff;box-shadow:var(--shadow-sm);}
+  .d2-lg-prop{color:#9AA0A6;font-style:italic;}
+  .d2-lg-fix{color:#111814;font-weight:700;box-shadow:0 0 0 2px var(--accent);}
+  .d2-table{border-collapse:separate;border-spacing:0;}
+  .d2-table th,.d2-table td{padding:6px 8px;vertical-align:middle;}
+  .d2-table th{white-space:nowrap;}
+  .d2-table tbody tr:hover td{background:#FAFBFA;}
+  .d2-sort{cursor:pointer;user-select:none;}
+  .d2-sort:hover{color:#111814;}
+  .d2-sorted{color:#111814;}
+  .d2-arrow{font-size:9px;margin-left:3px;}
+  .d2-coldone{color:var(--accent-dark) !important;}
+  .d2-coldone .d2-sub{color:var(--accent);}
+  .d2-coldone::after{content:" ✓";}
+  .d2-table input.d2Cell{width:58px;min-width:58px;min-height:36px;height:36px;padding:4px 2px;text-align:center;font-size:15px;border-radius:10px;}
+  .d2-table input.d2Kg{width:96px;min-height:36px;height:36px;padding:4px 8px;text-align:center;border-radius:10px;}
+  .d2-prop{color:#9AA0A6 !important;font-style:italic;font-weight:500;}
+  .d2-fixed{color:#111814 !important;font-style:normal;font-weight:700;box-shadow:0 0 0 2px var(--accent) !important;}
+  .d2-td{position:relative;white-space:nowrap;}
+  .d2-x{display:inline-flex;align-items:center;justify-content:center;width:58px;height:36px;border-radius:10px;background:#FDECEC;color:#D9534F;font-weight:800;font-size:15px;}
+  .d2-pref{position:absolute;top:1px;right:calc(50% - 36px);min-width:15px;height:15px;padding:0 3px;border-radius:8px;color:#fff;font-size:9px;font-weight:800;line-height:15px;text-align:center;}
   .d2-table .d2-name{white-space:nowrap;font-weight:600;}
-  .d2-sub{font-size:10.5px;color:var(--sub-2);font-weight:500;}
-  .d2-fixed{background:var(--accent-soft) !important;font-weight:700;border-color:var(--accent) !important;}
-  .d2-no input{background:#F1F1F1;color:#999;}
+  .d2-gap{color:#B5541A;font-weight:700;}
+  .d2-surplus td{background:#F6F7F6;color:var(--sub);}
+  .d2-sub{font-size:10.5px;color:var(--sub-2);font-weight:500;text-transform:none;letter-spacing:0;}
   .d2-bad{color:var(--red);font-weight:700;}
   .d2-star{color:#E0A100;font-size:12px;margin-right:2px;}
   .d2-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap;}
@@ -871,6 +906,7 @@ function migrateState(){
   if (!state.invPcs) state.invPcs = {};
   if (!state.dispo2) state.dispo2 = {};
   (state.cuts||[]).forEach(c => { if (!c.kind && c.name !== 'Fleischkäse') c.kind = (c.id==='hkf' || c.name==='Hackfleisch') ? 'ausgleich' : (['brt','gsn','vor','plz'].includes(c.id) ? 'viel' : 'edel'); });
+  if (!state.settings.migFk520) { const fk = (state.cuts||[]).find(c => c.name==='Fleischkäse'); if (fk) fk.pieceKg = 0.52; state.settings.migFk520 = true; }
   if (!state.settings.migBraten1kg) { const br = (state.cuts||[]).find(c => c.id==='brt'); if (br) br.pieceKg = 1; state.settings.migBraten1kg = true; }
   // Verwaiste Bestellungen entfernen (Kunde existiert nicht mehr)
   state.orders = (state.orders||[]).filter(o => state.customers.some(c => c.id === o.customerId));
@@ -999,6 +1035,7 @@ function commitTyping(){
 }
 // Beim Verlassen des Feldes (Blur/Tab): sofort neu zeichnen + zügig speichern
 function commitOnBlur(){
+  if (rendering) return;
   saveLocalCache();
   if(saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(push, 150);
@@ -1399,7 +1436,12 @@ function ensureSelectedAnimal(){
   const newest = state.animals.slice().sort((a,b)=>(b.slaughterdate||"").localeCompare(a.slaughterdate||""))[0];
   ui.selectedAnimalId = newest ? newest.id : null;
 }
+let rendering = false;
 function render(keepModal){
+  rendering = true;
+  try { renderInner(keepModal); } finally { rendering = false; }
+}
+function renderInner(keepModal){
   ensureSelectedAnimal();
   if (!(ui.tab==='routen' && isMobile() && ui.tourRoute && ui.routeMode!=='planung')) stopGeoWatch();
   if (isMobile() && !MOBILE_TABS.includes(ui.tab)) ui.tab = "bestellen";
@@ -1450,11 +1492,15 @@ function renderModal(){
     </div></div>`;
   document.body.classList.add('modal-open');
   document.getElementById('modalClose').addEventListener('click', closeModal);
-  document.getElementById('modalBg').addEventListener('click', e => { if (e.target.id === 'modalBg') closeModal(); });
+  const bg = document.getElementById('modalBg'); let downOnBg = false;
+  bg.addEventListener('mousedown', e => { downOnBg = (e.target === bg); });
+  bg.addEventListener('click', e => { if (e.target === bg && downOnBg) closeModal(); downOnBg = false; });
   if (m.bind) m.bind(root);
   if (keepScroll) root.querySelector('.modal-body').scrollTop = keepScroll;
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.modal) closeModal(); });
+// Zahlenfelder: beim Hineinklicken/Tabben den ganzen Inhalt markieren, damit man direkt überschreiben kann
+document.addEventListener('focusin', e => { const t = e.target; if (t && t.tagName === 'INPUT' && (t.type === 'number' || t.inputMode === 'decimal' || t.inputMode === 'numeric')) setTimeout(() => { if (document.activeElement === t) { try { t.select(); } catch(_) {} } }, 0); });
 
 // Such- und Filterleiste. fields: [{type:'search'|'select', key, placeholder, options:[{v,l}]}]
 function listToolbar(fields, plusId){
@@ -1727,11 +1773,11 @@ function modalCustomer(id){
       </div>
       ${otherTags.length ? `<div class="tag-suggest">${otherTags.map(t=>`<span class="tagPick" data-tag="${escapeHtml(t)}">+ ${escapeHtml(t)}</span>`).join('')}</div>` : ''}
       ${custHistoryHtml(cu.id)}
-      <h3 style="margin-top:16px;">Edelstücke (Ja / Nein)</h3>
+      <h3 style="margin-top:16px;">${kindIcon('edel')} Edelstücke <span class="d2-sub">(Ja / Nein)</span></h3>
       <div class="pref-grid2">
         ${state.cuts.filter(cut => cutKind(cut)==='edel').map(cut => `<div class="pref-row2"><span class="cutname" style="text-align:right;">${escapeHtml(cut.name)}</span>${renderPrefScale(cut.id, cu.id, (cu.prefs&&cu.prefs[cut.id]!==undefined)?cu.prefs[cut.id]:1)}</div>`).join('')}
       </div>
-      <h3 style="margin-top:16px;">Vielstücke (Vorliebe)</h3>
+      <h3 style="margin-top:16px;">${kindIcon('viel')} Vielstücke, Hackfleisch &amp; Fleischkäse <span class="d2-sub">(Vorliebe)</span></h3>
       <div class="pref-grid2">
         ${state.cuts.filter(cut => cutKind(cut)!=='edel').map(cut => `<div class="pref-row2"><span class="cutname" style="text-align:right;">${escapeHtml(cut.name)}</span>${renderPrefScale(cut.id, cu.id, (cu.prefs&&cu.prefs[cut.id]!==undefined)?cu.prefs[cut.id]:1)}</div>`).join('')}
       </div>`,
@@ -1967,40 +2013,55 @@ function renderInventar(){
   if (!state.invPcs[animalId]) state.invPcs[animalId] = {};
   const pcsOf = state.invPcs[animalId];
 
-  const rows = activeCutIds.map(cid => {
+  const sortedCutIds = activeCutIds.slice().sort((a,b) => (KIND_ORDER[cutKind(cutById(a))]||0) - (KIND_ORDER[cutKind(cutById(b))]||0));
+  let lastKind = null;
+  const rows = sortedCutIds.map(cid => {
     const cut = cutById(cid);
     if (!cut) return "";
-    const isFk = fkCut && cid === fkCut.id;
-    return `<tr>
-      <td><input type="text" class="cutName" data-id="${cut.id}" value="${escapeHtml(cut.name)}"></td>
-      <td>${isFk ? '<span class="foot-note" style="margin:0;">Fleischkäse</span>' : `<select class="cutKind" data-id="${cut.id}" style="width:auto;">${['edel','viel','ausgleich'].map(k=>`<option value="${k}" ${cutKind(cut)===k?'selected':''}>${KIND_LABEL[k]}</option>`).join('')}</select>`}</td>
-      <td><input type="number" step="0.05" class="mono cutPiece" data-id="${cut.id}" value="${cut.pieceKg}" style="width:75px;"></td>
-      <td>${isFk ? `<input type="number" class="mono" value="${Math.round(Number(inv[cid]||0)/Number(cut.pieceKg||0.5))}" style="width:70px;" disabled>` : `<input type="number" step="1" min="0" class="mono invPcs" data-cut="${cid}" value="${pcsOf[cid]||''}" placeholder="Stk" style="width:70px;">`}</td>
-      <td>${isFk
-        ? `<input type="number" class="mono" value="${fmt(inv[cid]||0)}" style="width:80px;" disabled title="Automatisch: Summe aller Fleischkäse-Bestellungen">`
-        : `<input type="number" step="0.1" class="mono invKg" data-cut="${cid}" value="${inv[cid]||0}" style="width:80px;">`}
-      </td>
-      <td class="mono ta-r">${isFk ? '' : (Number(pcsOf[cid])>0 && Number(inv[cid])>0 ? fmtKg3(Number(inv[cid])/Number(pcsOf[cid])) : '<span class="foot-note" style="margin:0;">-</span>')}</td>
-      <td>${isFk ? '<span class="foot-note" style="margin:0;">automatisch</span>' : `<button class="btn-icon removeCutFromAnimal" data-id="${cid}" title="Nur bei diesem Tier entfernen">✕</button>`}</td>
+    const kind = cutKind(cut), isFk = kind === 'fk';
+    const sep = kind !== lastKind ? `<tr class="inv-group"><td colspan="7">${kindIcon(kind)} ${KIND_LABEL[kind]}${kind==='edel'?' <span class="d2-sub">· am besten Stück zählen</span>':kind==='fk'?' <span class="d2-sub">· aus den Bestellungen, nicht inventieren</span>':' <span class="d2-sub">· am besten gewogen erfassen</span>'}</td></tr>` : '';
+    lastKind = kind;
+    if (isFk) {
+      const n = ordersForAnimal(animalId).filter(o => o.status === ORDER_STATUS.ORDERED && customerById(o.customerId)).reduce((t,o)=>t+Number(o.fkWishCount||0),0);
+      return sep + `<tr>
+        <td><div class="inv-name">${kindIcon('fk')}<span style="font-weight:600;">${escapeHtml(cut.name)}</span></div></td>
+        <td><span class="d2-sub">fix, aus Bestellungen</span></td>
+        <td class="ta-c"><input type="number" step="0.01" class="mono cutPiece inv-num" data-id="${cut.id}" value="${cut.pieceKg}"></td>
+        <td class="ta-c mono">${n}</td>
+        <td class="ta-c mono">${fmt(inv[cid]||0)}</td>
+        <td class="ta-r mono">${fmtKg3(Number(cut.pieceKg||FK_KG))}</td>
+        <td></td></tr>`;
+    }
+    const pcs = Number(pcsOf[cid]||0), kg = Number(inv[cid]||0);
+    const estPcs = (!pcs && kg > 0 && Number(cut.pieceKg) > 0) ? Math.max(1, Math.round(kg/Number(cut.pieceKg))) : 0;
+    const avg = pcs > 0 && kg > 0 ? `<span class="mono">${fmtKg3(kg/pcs)}</span>` : (kg > 0 ? `<span class="mono d2-sub">≈ ${fmtKg3(Number(cut.pieceKg||0))}</span>` : '<span class="d2-sub">-</span>');
+    return sep + `<tr>
+      <td><div class="inv-name">${kindIcon(kind)}<input type="text" class="cutName" data-id="${cut.id}" value="${escapeHtml(cut.name)}"></div></td>
+      <td><select class="cutKind" data-id="${cut.id}">${['edel','viel','ausgleich'].map(k=>`<option value="${k}" ${kind===k?'selected':''}>${KIND_LABEL[k]}</option>`).join('')}</select></td>
+      <td class="ta-c"><input type="number" step="0.05" class="mono cutPiece inv-num" data-id="${cut.id}" value="${cut.pieceKg}"></td>
+      <td class="ta-c"><input type="number" step="1" min="0" class="mono invPcs inv-num" data-cut="${cid}" value="${pcs||''}" placeholder="${estPcs ? '≈ '+estPcs : 'Stk'}"></td>
+      <td class="ta-c"><input type="number" step="0.1" min="0" class="mono invKg inv-num" data-cut="${cid}" value="${kg||''}" placeholder="kg"></td>
+      <td class="ta-r">${avg}</td>
+      <td class="ta-c"><button class="btn-icon removeCutFromAnimal" data-id="${cid}" title="Nur bei diesem Tier entfernen">✕</button></td>
     </tr>`;
   }).join('');
   const total = activeCutIds.reduce((s,cid)=>s+Number(inv[cid]||0),0);
   const notInAnimal = state.cuts.filter(c => !activeCutIds.includes(c.id));
   const manageRows = state.cuts.map(cut => `<tr>
     <td>${escapeHtml(cut.name)}</td>
-    <td class="mono">${cut.pieceKg} kg/Stück</td>
+    <td>${kindIcon(cutKind(cut))} ${KIND_LABEL[cutKind(cut)]}</td><td class="mono">${cut.pieceKg} kg/Stück</td>
     <td><button class="btn-icon delCutType" data-id="${cut.id}">✕ Katalog löschen</button></td>
   </tr>`).join('');
 
   document.getElementById('tabContent').innerHTML = `
     <div class="panel">
       <h2>Inventar - ${escapeHtml(animal?animal.name:'')}</h2>
-      <p class="foot-note" style="margin-top:-6px;">Pro Fleischteil alle Stücke wägen und zählen. Daraus rechnet die App das Durchschnittsgewicht. Die Stufe gilt für alle Tiere: Edelstücke werden zuerst nach Stück verteilt (Ja/Nein), Vielstücke danach nach Vorliebe, Ausgleich (Hackfleisch) füllt am Schluss auf.</p>
+      <p class="foot-note" style="margin-top:-6px;">Pro Fleischteil <b>Gewogen kg</b> plus entweder <b>Stück</b> oder <b>Richtgrösse</b> erfassen, der Rest wird gerechnet. Die Stufe gilt für alle Tiere.</p>
       <div class="scrollx">
       <table>
-        <thead><tr><th>Fleischteil</th><th>Stufe</th><th>Richtgrösse (kg/Stk)</th><th>Stück</th><th class="ta-r">Gewogen (kg)</th><th class="ta-r">Ø kg/Stk</th><th></th></tr></thead>
+        <thead><tr><th>Fleischteil</th><th>Stufe</th><th class="ta-c">Richtgrösse<div class="d2-sub">kg/Stk</div></th><th class="ta-c">Stück</th><th class="ta-c">Gewogen<div class="d2-sub">kg</div></th><th class="ta-r">Ø kg/Stk</th><th></th></tr></thead>
         <tbody>${rows || '<tr><td colspan="7" class="empty">Keine Fleischteile für dieses Tier hinterlegt.</td></tr>'}</tbody>
-        <tfoot><tr><td colspan="4" style="font-weight:700;">Total</td><td class="mono ta-r" style="font-weight:700;">${fmt(total)} kg</td><td colspan="2"></td></tr></tfoot>
+        <tfoot><tr><td colspan="4" style="font-weight:700;">Total</td><td class="mono ta-c" style="font-weight:700;">${fmt(total)} kg</td><td colspan="2"></td></tr></tfoot>
       </table>
       </div>
       <div class="row" style="margin-top:10px;">
@@ -2019,7 +2080,7 @@ function renderInventar(){
       <div id="manageBody" style="display:none;">
         <div class="scrollx">
         <table>
-          <thead><tr><th>Name</th><th>Richtgrösse</th><th></th></tr></thead>
+          <thead><tr><th>Name</th><th>Stufe</th><th>Richtgrösse</th><th></th></tr></thead>
           <tbody>${manageRows}</tbody>
         </table>
         </div>
@@ -2029,7 +2090,7 @@ function renderInventar(){
   `;
   document.querySelectorAll('.cutName').forEach(el=>el.addEventListener('input', e=>{ cutById(e.target.dataset.id).name = e.target.value; commitTyping(); }));
   document.querySelectorAll('.cutPiece').forEach(el=>el.addEventListener('input', e=>{ cutById(e.target.dataset.id).pieceKg = Number(e.target.value); commitTyping(); }));
-  document.querySelectorAll('.invKg').forEach(el=>el.addEventListener('input', e=>{ inv[e.target.dataset.cut] = Number(e.target.value); commitTyping(); }));
+  document.querySelectorAll('.invKg').forEach(el=>el.addEventListener('input', e=>{ if (e.target.value==='') delete inv[e.target.dataset.cut]; else inv[e.target.dataset.cut] = Number(e.target.value); commitTyping(); }));
   document.querySelectorAll('.invPcs').forEach(el=>el.addEventListener('input', e=>{ if (e.target.value==='') delete pcsOf[e.target.dataset.cut]; else pcsOf[e.target.dataset.cut] = Math.max(0, Math.round(Number(e.target.value))); commitTyping(); }));
   document.querySelectorAll('.cutKind').forEach(el=>el.addEventListener('change', e=>{ cutById(e.target.dataset.id).kind = e.target.value; commit(); }));
   bindBlurCommit(['.cutName','.cutPiece','.invKg','.invPcs']);
@@ -2075,7 +2136,11 @@ function renderInventar(){
 // 3) Cut. 4) Vielstücke nach Restbedarf x Vorliebe in Stück. Hackfleisch = Ausgleich, Rest bleibt als Reserve.
 // 5) Endwägung pro Kunde, bei Bedarf mit Hackfleisch auffüllen. Endgewicht geht in die Zahlung.
 const VIEL_DEFAULT = ['brt','gsn','vor','plz'];
-const KIND_LABEL = {edel:'Edelstück', viel:'Vielstück', ausgleich:'Ausgleich (Hack)'};
+const KIND_LABEL = {edel:'Edelstück', viel:'Vielstück', ausgleich:'Ausgleich (Hack)', fk:'Fleischkäse'};
+const KIND_ORDER = {edel:0, viel:1, ausgleich:2, fk:3};
+const FK_KG = 0.52;
+function kindIcon(k){ const m = {edel:['★','#B7850A','#FFF2CC'], viel:['≡','#2F6FB0','#E3EEFA'], ausgleich:['⚖','#4F6157','#E6ECE8'], fk:['FK','#B5541A','#FCE7D9']}[k] || ['?','#888','#eee'];
+  return `<span class="kind-ic" title="${KIND_LABEL[k]||''}" style="color:${m[1]};background:${m[2]};">${m[0]}</span>`; }
 function fkCutObj(){ return state.cuts.find(c=>c.name==="Fleischkäse"); }
 function isFkCut(id){ const fk = fkCutObj(); return !!fk && fk.id === id; }
 function cutKind(cut){
@@ -2104,7 +2169,7 @@ function d2(aid){
   if (!state.dispo2) state.dispo2 = {};
   if (!state.dispo2[aid]) state.dispo2[aid] = {};
   const d = state.dispo2[aid];
-  ['edel','edelKg','viel','endKg','hackAdd'].forEach(k => { if (!d[k]) d[k] = {}; });
+  ['edel','edelKg','viel','endKg','fk'].forEach(k => { if (!d[k]) d[k] = {}; });
   return d;
 }
 const numSet = v => v !== undefined && v !== null && v !== '' && isFinite(Number(v));
@@ -2179,13 +2244,14 @@ function edelAll(aid, slots){
   return out;
 }
 function edelCounts(aid, cid, slots){ return (edelAll(aid, slots)[cid]) || {}; }
-function fkSlotCount(slot, aid){
+function fkSlotProp(slot, aid){
   const o = orderFor(slotCust(slot), aid); if (!o) return 0;
   const n = pkgCountOf(o), w = Math.round(Number(o.fkWishCount||0));
   const base = Math.floor(w/n), extra = w - base*n;
   return base + (slotNo(slot) <= extra ? 1 : 0);
 }
-function fkKgOf(slot, aid){ const fk = fkCutObj(); return fkSlotCount(slot, aid) * Number(fk ? fk.pieceKg||0.5 : 0.5); }
+function fkSlotCount(slot, aid){ const v = ((state.dispo2||{})[aid]||{}).fk; return (v && numSet(v[slot])) ? Number(v[slot]) : fkSlotProp(slot, aid); }
+function fkKgOf(slot, aid){ const fk = fkCutObj(); return fkSlotCount(slot, aid) * Number(fk ? fk.pieceKg||FK_KG : FK_KG); }
 function edelEstKg(slot, aid){ const all = edelAll(aid, dispoSlots(aid)); return edelCuts(aid).reduce((t,cid) => t + ((all[cid]||{})[slot]||0) * avgKg(aid, cid), 0); }
 function edelKgOf(slot, aid, cache){
   const v = d2(aid).edelKg[slot];
@@ -2194,9 +2260,11 @@ function edelKgOf(slot, aid, cache){
   return edelEstKg(slot, aid);
 }
 
-// Vielstücke: Ziel-kg je Kunde = Restbedarf (Überschuss an Kunde "Rest"), Verteilung je Sorte nach Vorliebe (5 Stufen),
-// abgeglichen per iterativer Skalierung (Zeilen = Kunden-Ziel, Spalten = verfügbare kg), dann auf ganze Stücke gerundet.
-// Hackfleisch (Ausgleich) füllt auf, wird abgerundet -> Rest bleibt als Reserve für die Endwägung.
+// Vielstücke: Ziel je Kunde = Bestellung - Fleischkäse - Edelstücke (nie mehr als bestellt).
+// Verteilung je Sorte nach Vorliebe (5 Stufen), abgeglichen per iterativer Skalierung. Hackfleisch (Ausgleich)
+// wird NICHT verteilt: seine Spalte bestimmt nur, wie viel Lücke pro Kunde bleibt - die wird beim Wägen gefüllt.
+// Ist mehr Fleisch da als bestellt, bekommt ein Kunde "Rest" den Überschuss, sonst bleibt er als "Übrig" (v.a. Hack).
+const SURPLUS = '__uebrig';
 function vielPlan(aid, slots){
   const d = d2(aid);
   const cuts = vielCuts(aid), filler = fillerCut(aid);
@@ -2207,79 +2275,58 @@ function vielPlan(aid, slots){
   const S = cuts.reduce((t,c) => t + pcsEff(aid,c)*avgKg(aid,c), 0);
   const R = slots.reduce((t,s) => t + rest[s], 0);
   const sinks = slots.filter(isSinkSlot);
-  const target = {};
-  if (R > 0 && S >= R && sinks.length) { slots.forEach(s => target[s] = rest[s]); sinks.forEach(s => target[s] += (S-R)/sinks.length); }
-  else if (R > 0) { const f = S/R; slots.forEach(s => target[s] = rest[s]*f); }
-  else slots.forEach(s => target[s] = sinks.includes(s) ? S/Math.max(1,sinks.length) : 0);
-
-  // fixierte Werte (manuell oder nach "abschliessen")
-  const fixedCnt = {}; cuts.forEach(c => { fixedCnt[c] = {}; const f = d.viel[c] || {}; slots.forEach(s => { if (numSet(f[s])) fixedCnt[c][s] = Number(f[s]); }); });
-  const T = {}; slots.forEach(s => T[s] = Math.max(0, target[s] - cuts.reduce((t,c) => t + (fixedCnt[c][s]||0)*avgKg(aid,c), 0)));
+  const target = {}; const rows = slots.slice();
+  slots.forEach(s => target[s] = R > 0 ? rest[s] * Math.min(1, S/R) : 0);
+  if (S > R + 0.01) {
+    if (sinks.length) sinks.forEach(s => target[s] += (S-R)/sinks.length);
+    else { rows.push(SURPLUS); target[SURPLUS] = S - R; }
+  }
+  const pref = (s, c) => s === SURPLUS ? 1 : prefOf(s, c);
+  const fixedCnt = {}; cuts.forEach(c => { fixedCnt[c] = {}; if (c === filler) return; const f = d.viel[c] || {}; slots.forEach(s => { if (numSet(f[s])) fixedCnt[c][s] = Number(f[s]); }); });
+  const T = {}; rows.forEach(s => T[s] = Math.max(0, target[s] - normal.reduce((t,c) => t + (fixedCnt[c][s]||0)*avgKg(aid,c), 0)));
   const A = {}; cuts.forEach(c => A[c] = Math.max(0, (pcsEff(aid,c) - slots.reduce((t,s)=>t+(fixedCnt[c][s]||0),0)) * avgKg(aid,c)));
-  const x = {}; cuts.forEach(c => { x[c] = {}; slots.forEach(s => x[c][s] = (fixedCnt[c][s]===undefined && T[s] > 0) ? Math.max(0.05, prefOf(s,c)) : 0); });
-  for (let it = 0; it < 80; it++) {
-    cuts.forEach(c => { const sum = slots.reduce((t,s)=>t+x[c][s],0); if (sum > 0) slots.forEach(s => x[c][s] *= A[c]/sum); });
-    slots.forEach(s => { const sum = cuts.reduce((t,c)=>t+x[c][s],0); if (sum > 0) cuts.forEach(c => x[c][s] *= T[s]/sum); });
+  const x = {}; cuts.forEach(c => { x[c] = {}; rows.forEach(s => x[c][s] = (fixedCnt[c][s]===undefined && T[s] > 0) ? Math.max(0.05, pref(s,c)) : 0); });
+  for (let it = 0; it < 100; it++) {
+    cuts.forEach(c => { const sum = rows.reduce((t,s)=>t+x[c][s],0); if (sum > 0) rows.forEach(s => x[c][s] *= A[c]/sum); });
+    rows.forEach(s => { const sum = cuts.reduce((t,c)=>t+x[c][s],0); if (sum > 0) cuts.forEach(c => x[c][s] *= T[s]/sum); });
   }
   const counts = {};
   normal.forEach(c => {
     const free = Math.max(0, pcsEff(aid,c) - slots.reduce((t,s)=>t+(fixedCnt[c][s]||0),0));
-    const w = {}; slots.forEach(s => { if (fixedCnt[c][s]===undefined) w[s] = x[c][s]; });
-    const a = apportion(free, w);
-    counts[c] = {}; slots.forEach(s => counts[c][s] = fixedCnt[c][s]!==undefined ? fixedCnt[c][s] : (a[s]||0));
+    const w = {}; rows.forEach(s => { if (fixedCnt[c][s]===undefined) w[s] = x[c][s]; });
+    const ap = apportion(free, w);
+    counts[c] = {}; rows.forEach(s => counts[c][s] = fixedCnt[c][s]!==undefined ? fixedCnt[c][s] : (ap[s]||0));
   });
-  let reserve = 0;
-  if (filler) {
-    const avgH = avgKg(aid, filler);
-    const free = Math.max(0, pcsEff(aid,filler) - slots.reduce((t,s)=>t+(fixedCnt[filler][s]||0),0));
-    const need = {};
-    slots.forEach(s => {
-      if (fixedCnt[filler][s] !== undefined) return;
-      const got = normal.reduce((t,c)=>t+(counts[c][s]||0)*avgKg(aid,c),0);
-      need[s] = Math.max(0, Math.floor((target[s] - got) / avgH + 1e-9));
-    });
-    let sumNeed = Object.values(need).reduce((a,b)=>a+b,0);
-    let give = need;
-    if (sumNeed > free) { const a = apportion(free, need); give = {}; Object.keys(need).forEach(s => give[s] = Math.min(need[s], a[s]||0)); sumNeed = Object.values(give).reduce((a,b)=>a+b,0); }
-    counts[filler] = {}; slots.forEach(s => counts[filler][s] = fixedCnt[filler][s]!==undefined ? fixedCnt[filler][s] : (give[s]||0));
-    const addSum = slots.reduce((t,s)=>t+Number(d.hackAdd[s]||0),0);
-    reserve = pcsEff(aid,filler) - slots.reduce((t,s)=>t+counts[filler][s],0) - addSum;
-  }
-  return {cuts, normal, filler, counts, rest, target, reserve, edelEst, cache};
+  const gap = {}; slots.forEach(s => {
+    const got = fkKgOf(s, aid) + edelKgOf(s, aid, cache) + normal.reduce((t,c)=>t+(counts[c][s]||0)*avgKg(aid,c),0);
+    gap[s] = Math.max(0, slotOrderedKg(s, aid) - got);
+  });
+  const hackKg = filler ? pcsEff(aid,filler)*avgKg(aid,filler) : 0;
+  return {cuts: normal, normal, filler, counts, rest, target, gap, hackKg, edelEst, cache, hasSurplus: rows.includes(SURPLUS)};
 }
-function slotEstKg(slot, aid, plan){
+// Gerechnet ohne Hackfleisch
+function slotCalcKg(slot, aid, plan){
   plan = plan || vielPlan(aid, dispoSlots(aid));
-  const d = d2(aid);
   let kg = fkKgOf(slot, aid) + edelKgOf(slot, aid, plan.cache);
-  plan.cuts.forEach(c => kg += (plan.counts[c][slot]||0) * avgKg(aid, c));
-  if (plan.filler) kg += Number(d.hackAdd[slot]||0) * avgKg(aid, plan.filler);
+  plan.normal.forEach(c => kg += (plan.counts[c][slot]||0) * avgKg(aid, c));
   return kg;
 }
+// Ohne Endgewicht: Annahme, dass die Lücke mit Hackfleisch gefüllt wird
+function slotEstKg(slot, aid, plan){ return Math.max(slotCalcKg(slot, aid, plan), slotOrderedKg(slot, aid)); }
 function slotEffKg(slot, aid, plan){ const e = d2(aid).endKg[slot]; return numSet(e) ? Number(e) : slotEstKg(slot, aid, plan); }
 function newEffKg(custId, aid){
   const o = orderFor(custId, aid); if (!o) return 0;
   const plan = vielPlan(aid, dispoSlots(aid));
   return dispoSlotIds([o]).reduce((t,s) => t + slotEffKg(s, aid, plan), 0);
 }
-// Endwägung: Vorschlag Hackfleisch nachfüllen
-function hackSuggest(slot, aid, plan){
-  if (!plan.filler || isSinkSlot(slot)) return 0;
-  const d = d2(aid);
-  const cur = numSet(d.endKg[slot]) ? Number(d.endKg[slot]) : slotEstKg(slot, aid, plan);
-  const diff = slotOrderedKg(slot, aid) - cur;
-  const avgH = avgKg(aid, plan.filler);
-  if (diff < avgH*0.5) return 0;
-  return Math.max(0, Math.min(Math.round(diff/avgH), plan.reserve));
-}
-
 function renderDispo(){
   const aid = ui.selectedAnimalId;
   syncFkInventory(aid);
-  const slots = dispoSlots(aid);
+  const slots0 = dispoSlots(aid);
   const el = document.getElementById('tabContent');
-  if (slots.length === 0) { el.innerHTML = `<div class="panel"><h2>Disponieren</h2><div class="empty">Für dieses Tier gibt es noch keine bestätigten Bestellungen.</div></div>`; return; }
+  if (slots0.length === 0) { el.innerHTML = `<div class="panel"><h2>Disponieren</h2><div class="empty">Für dieses Tier gibt es noch keine bestätigten Bestellungen.</div></div>`; return; }
   if (!usesNewDispo(aid)) {
-    el.innerHTML = `<div class="panel"><h2>Disponieren</h2><div class="empty">Zuerst im Inventar alle Stücke wägen und zählen (kg und Stück pro Fleischteil).</div>
+    el.innerHTML = `<div class="panel"><h2>Disponieren</h2><div class="empty">Zuerst im Inventar die Stücke erfassen (Stückzahl oder Gewicht pro Fleischteil).</div>
       <div style="text-align:center;"><button class="btn btn-navy" id="goInv">Zum Inventar</button></div></div>`;
     document.getElementById('goInv').addEventListener('click', () => { ui.tab = 'inventar'; render(); });
     return;
@@ -2288,71 +2335,108 @@ function renderDispo(){
   if (!ui.dispoStep) ui.dispoStep = 1;
   const step = ui.dispoStep;
   const eCuts = edelCuts(aid);
-  const plan = vielPlan(aid, slots);
-  const name = s => escapeHtml(slotLabel(s, aid));
-  const steps = [[1,'1 · Edelstücke'],[2,'2 · Vielstücke'],[3,'3 · Endwägung']];
-  const stepBar = `<div class="d2-steps">${steps.map(([n,l]) => `<button class="btn btn-sm ${step===n?'btn-navy':'btn-ghost'} d2Step" data-step="${n}">${l}${(n===1&&d.edelDone)||(n===2&&d.vielDone)?' ✓':''}</button>`).join('')}</div>`;
+  const plan = vielPlan(aid, slots0);
+  const eAll = edelAll(aid, slots0);
+  const cutName = c => escapeHtml(cutById(c).name);
+
+  // ---- Sortierung (Klick auf Spaltenkopf) ----
+  if (!ui.d2Sort) ui.d2Sort = {key:'ord', dir:-1};
+  const sortVal = (s, key) => {
+    if (key === 'name') return slotLabel(s, aid).toLowerCase();
+    if (key === 'ord') return slotOrderedKg(s, aid);
+    if (key === 'edelKg') return edelKgOf(s, aid, plan.cache);
+    if (key === 'fk') return fkSlotCount(s, aid);
+    if (key === 'calc') return slotCalcKg(s, aid, plan);
+    if (key === 'gap') return plan.gap[s] || 0;
+    if (key === 'end') { const e = d.endKg[s]; return numSet(e) ? Number(e) : -1; }
+    if (key === 'dev') { const e = d.endKg[s], o = slotOrderedKg(s, aid); return numSet(e) && o > 0 ? (Number(e)-o)/o : -99; }
+    if (key.startsWith('e:')) return (eAll[key.slice(2)]||{})[s] || 0;
+    if (key.startsWith('v:')) return ((plan.counts[key.slice(2)]||{})[s]) || 0;
+    return slotOrderedKg(s, aid);
+  };
+  const sk = ui.d2Sort;
+  const slots = slots0.slice().sort((a,b) => {
+    const va = sortVal(a, sk.key), vb = sortVal(b, sk.key);
+    const r = (typeof va === 'string') ? va.localeCompare(vb, 'de') : (va - vb);
+    return (r * sk.dir) || (slotOrderedKg(b, aid) - slotOrderedKg(a, aid));
+  });
+  const th = (key, label, sub, cls) => {
+    const on = sk.key === key;
+    return `<th class="d2-sort ${cls||''} ${on?'d2-sorted':''}" data-sort="${key}">${label}<span class="d2-arrow">${on ? (sk.dir < 0 ? '▼' : '▲') : ''}</span>${sub ? `<div class="d2-sub">${sub}</div>` : ''}</th>`;
+  };
+
+  // ---- Zelle: Vorschlag (grau, kursiv) / bestätigt oder geändert (schwarz, grüner Rand) ----
+  const cell = (kind, c, s, val, fixed) =>
+    `<input type="text" inputmode="numeric" autocomplete="off" class="mono d2Cell ${fixed?'d2-fixed':'d2-prop'}" data-kind="${kind}" data-cut="${c}" data-slot="${s}" value="${val}" title="${fixed?'bestätigt':'Vorschlag - anklicken zum Bestätigen'}">`;
+  const noCell = `<span class="d2-x" title="Will nicht">✕</span>`;
+  const isFixedEdel = (c, s) => numSet(((d.edel[c])||{})[s]);
+  const isFixedViel = (c, s) => numSet(((d.viel[c])||{})[s]);
+  const colDone = (c, kind) => slots.every(s => kind === 'edel' ? (!edelYes(s, c) || isFixedEdel(c, s)) : isFixedViel(c, s));
+
+  const stepState = n => n===1 ? d.edelDone : n===2 ? d.vielDone : slots.every(s => numSet(d.endKg[s]));
+  const stepBar = `<div class="d2-steps">${[[1,'Edelstücke'],[2,'Vielstücke'],[3,'Endwägung']].map(([n,l]) =>
+    `<button class="d2-step ${step===n?'on':''} ${stepState(n)?'done':''} d2Step" data-step="${n}"><span class="d2-step-n">${stepState(n)?'✓':n}</span>${l}</button>`).join('<span class="d2-step-line"></span>')}</div>`;
   let body = '';
 
   if (step === 1) {
-    const eAll = edelAll(aid, slots); const cnt = {}; eCuts.forEach(c => cnt[c] = eAll[c] || {});
-    const head = eCuts.map(c => `<th class="ta-c">${escapeHtml(cutById(c).name)}<div class="d2-sub">${pcsEff(aid,c)} Stk · Ø ${fmtKg3(avgKg(aid,c))}</div></th>`).join('');
+    const head = eCuts.map(c => th('e:'+c, cutName(c), `${pcsEff(aid,c)} Stk · Ø ${fmtKg3(avgKg(aid,c))}`, 'ta-c ' + (colDone(c,'edel') ? 'd2-coldone' : ''))).join('');
     const rows = slots.map(s => {
       const cells = eCuts.map(c => {
-        const fixed = numSet(((d.edel[c])||{})[s]);
-        const yes = edelYes(s, c);
-        const v = cnt[c][s] || 0;
-        const star = yes && missScore(slotCust(s), c, aid) > 0 ? '<span class="d2-star" title="Ging letztes Mal leer aus - hat Vorrang">★</span>' : '';
-        return `<td class="ta-c ${yes?'':'d2-no'}">${star}<input type="number" min="0" step="1" class="mono d2Cell ${fixed?'d2-fixed':''}" data-kind="edel" data-cut="${c}" data-slot="${s}" value="${v>0||fixed?v:''}" placeholder="${yes?'0':'nein'}"></td>`;
+        if (!edelYes(s, c) && !isFixedEdel(c, s)) return `<td class="ta-c">${noCell}</td>`;
+        const star = edelYes(s, c) && missScore(slotCust(s), c, aid) > 0 ? '<span class="d2-star" title="Ging letztes Mal leer aus - hat Vorrang">★</span>' : '';
+        return `<td class="ta-c d2-td">${star}${cell('edel', c, s, (eAll[c]||{})[s]||0, isFixedEdel(c, s))}</td>`;
       }).join('');
-      const est = plan.edelEst[s] || 0;
       const kgv = d.edelKg[s];
-      return `<tr><td class="d2-name">${name(s)}</td><td class="mono ta-r">${fmt(slotOrderedKg(s,aid))}</td>${cells}
-        <td class="ta-r"><input type="number" min="0" step="0.05" class="mono d2Kg ${numSet(kgv)?'d2-fixed':''}" data-field="edelKg" data-slot="${s}" value="${numSet(kgv)?kgv:''}" placeholder="≈ ${fmt(est)}"></td></tr>`;
+      return `<tr><td class="d2-name">${escapeHtml(slotLabel(s, aid))}</td><td class="mono ta-r">${fmt(slotOrderedKg(s,aid))}</td>${cells}
+        <td class="ta-c"><input type="text" inputmode="decimal" autocomplete="off" class="mono d2Kg ${numSet(kgv)?'d2-fixed':''}" data-field="edelKg" data-slot="${s}" value="${numSet(kgv)?kgv:''}" placeholder="≈ ${fmt(plan.edelEst[s]||0)}"></td></tr>`;
     }).join('');
-    const foot = eCuts.map(c => { const sum = slots.reduce((t,s)=>t+(cnt[c][s]||0),0), n = pcsEff(aid,c); return `<td class="ta-c mono ${sum!==n?'d2-bad':''}">${sum}/${n}</td>`; }).join('');
+    const foot = eCuts.map(c => { const sum = slots.reduce((t,s)=>t+((eAll[c]||{})[s]||0),0), n = pcsEff(aid,c); return `<td class="ta-c mono ${sum!==n?'d2-bad':''}">${sum}/${n}</td>`; }).join('');
     const weighed = slots.filter(s => numSet(d.edelKg[s])).length;
     body = `<div class="panel">
-      <div class="panel-head"><h2>Edelstücke - Kunde für Kunde</h2></div>
-      <p class="foot-note" style="margin-top:-6px;">Stückzahlen sind Vorschläge: verteilt nach Bestellmenge, nur an Kunden mit Ja. ★ = ging letztes Mal leer aus und hat Vorrang. Eigene Eingaben (grün) bleiben fix, der Rest wird neu verteilt. Danach die Edelstücke pro Kunde zusammen wägen (ohne Fleischkäse).</p>
+      <div class="panel-head"><h2>Edelstücke · Kunde für Kunde</h2></div>
+      <div class="d2-legend"><span><i class="d2-lg-prop">3</i> Vorschlag</span><span><i class="d2-lg-fix">3</i> bestätigt / geändert</span><span>${noCell} will nicht</span><span><span class="d2-star">★</span> letztes Mal leer ausgegangen</span><span>Klick auf Spaltenkopf = sortieren</span></div>
       <div class="scrollx"><table class="d2-table">
-        <thead><tr><th>Kunde</th><th class="ta-r">Bestellt</th>${head}<th class="ta-r">Edel gewogen (kg)</th></tr></thead>
+        <thead><tr>${th('name','Kunde')}${th('ord','Bestellt','kg','ta-r')}${head}${th('edelKg','Edel gewogen','kg, ohne FK','ta-c')}</tr></thead>
         <tbody>${rows}</tbody>
-        <tfoot><tr><td>Verteilt</td><td></td>${foot}<td class="ta-r foot-note" style="margin:0;">${weighed}/${slots.length} gewogen</td></tr></tfoot>
+        <tfoot><tr><td>Verteilt</td><td></td>${foot}<td class="ta-c d2-sub">${weighed}/${slots.length} gewogen</td></tr></tfoot>
       </table></div>
       <div class="d2-actions">
-        <button class="btn btn-ghost btn-sm" id="d2ResetEdel">↺ Eigene Eingaben löschen</button>
+        <button class="btn btn-ghost btn-sm" id="d2ResetEdel">↺ Vorschläge neu</button>
         ${d.edelDone ? `<button class="btn btn-ghost btn-sm" id="d2EdelOpen">Cut aufheben</button><button class="btn btn-navy" id="d2GoViel">Weiter zu Vielstücke ›</button>`
-          : `<button class="btn btn-navy" id="d2EdelCut">✂ Cut - Edelstücke abschliessen</button>`}
+          : `<button class="btn btn-navy" id="d2EdelCut">✂ Cut · Edelstücke abschliessen</button>`}
       </div></div>`;
   }
 
   if (step === 2) {
     if (!d.edelDone) body = `<div class="panel"><div class="empty">Zuerst die Edelstücke verteilen, wägen und mit "Cut" abschliessen.</div></div>`;
     else {
-      const head = plan.cuts.map(c => `<th class="ta-c">${escapeHtml(cutById(c).name)}${c===plan.filler?' <span class="d2-sub">(Ausgleich)</span>':''}<div class="d2-sub">${pcsEff(aid,c)} Stk · Ø ${fmtKg3(avgKg(aid,c))}</div></th>`).join('');
+      const head = plan.normal.map(c => th('v:'+c, cutName(c), `${pcsEff(aid,c)} Stk · Ø ${fmtKg3(avgKg(aid,c))}`, 'ta-c ' + (colDone(c,'viel') ? 'd2-coldone' : ''))).join('');
       const rows = slots.map(s => {
-        const cells = plan.cuts.map(c => {
-          const fixed = numSet(((d.viel[c])||{})[s]);
-          const v = plan.counts[c][s] || 0;
+        const cells = plan.normal.map(c => {
           const p = prefOf(s, c); const lvl = PREF_LEVELS.reduce((a,b)=> Math.abs(b.v-p)<Math.abs(a.v-p) ? b : a);
-          return `<td class="ta-c" style="box-shadow:inset 0 -3px 0 ${lvl.color};"><input type="number" min="0" step="1" class="mono d2Cell ${fixed?'d2-fixed':''}" data-kind="viel" data-cut="${c}" data-slot="${s}" value="${v>0||fixed?v:''}" placeholder="0"></td>`;
+          const dot = Math.abs(p-1) > 0.01 ? `<span class="d2-pref" style="background:${lvl.color};" title="Vorliebe ${lvl.label}">${lvl.label}</span>` : '';
+          return `<td class="ta-c d2-td">${cell('viel', c, s, plan.counts[c][s]||0, isFixedViel(c, s))}${dot}</td>`;
         }).join('');
-        const est = slotEstKg(s, aid, plan);
-        const fkN = fkSlotCount(s, aid);
-        return `<tr><td class="d2-name">${name(s)}${isSinkSlot(s)?' <span class="d2-sub">(Überschuss)</span>':''}</td><td class="mono ta-r">${fmt(slotOrderedKg(s,aid))}</td><td class="mono ta-r">${fmt(edelKgOf(s,aid,plan.cache))}</td><td class="mono ta-c">${fkN||''}</td><td class="mono ta-r">${fmt(plan.target[s])}</td>${cells}<td class="mono ta-r">${fmt(est)}</td></tr>`;
+        const calc = slotCalcKg(s, aid, plan);
+        return `<tr><td class="d2-name">${escapeHtml(slotLabel(s, aid))}${isSinkSlot(s)?' <span class="d2-sub">(Überschuss)</span>':''}</td>
+          <td class="mono ta-r">${fmt(slotOrderedKg(s,aid))}</td><td class="mono ta-r">${fmt(edelKgOf(s,aid,plan.cache))}</td><td class="mono ta-r">${fmt(fkKgOf(s,aid))}</td>
+          ${cells}<td class="mono ta-r">${fmt(calc)}</td><td class="mono ta-r d2-gap">${plan.gap[s] > 0.05 ? fmt(plan.gap[s]) : '-'}</td></tr>`;
       }).join('');
-      const foot = plan.cuts.map(c => { const sum = slots.reduce((t,s)=>t+(plan.counts[c][s]||0),0), n = pcsEff(aid,c); return `<td class="ta-c mono ${c!==plan.filler&&sum!==n?'d2-bad':''}">${sum}/${n}</td>`; }).join('');
+      const surplusRow = plan.hasSurplus ? `<tr class="d2-surplus"><td class="d2-name">Übrig</td><td colspan="3" class="d2-sub">bleibt, wenn alle bekommen haben</td>${plan.normal.map(c => `<td class="ta-c mono">${(plan.counts[c][SURPLUS]||0) || '-'}</td>`).join('')}<td colspan="2"></td></tr>` : '';
+      const foot = plan.normal.map(c => { const sum = slots.reduce((t,s)=>t+(plan.counts[c][s]||0),0) + (plan.counts[c][SURPLUS]||0), n = pcsEff(aid,c); return `<td class="ta-c mono ${sum!==n?'d2-bad':''}">${sum}/${n}</td>`; }).join('');
+      const gapSum = slots.reduce((t,s)=>t+plan.gap[s],0);
+      const fname = plan.filler ? escapeHtml(cutById(plan.filler).name) : 'Hackfleisch';
       body = `<div class="panel">
-        <div class="panel-head"><h2>Vielstücke - Anzahl Stück pro Kunde</h2></div>
-        <p class="foot-note" style="margin-top:-6px;">Ziel = Bestellung minus Edelstücke minus Fleischkäse. Verteilung nach Restbedarf und Vorliebe (Farbe unten in der Zelle). ${plan.filler?escapeHtml(cutById(plan.filler).name)+' wird abgerundet, die Reserve von '+plan.reserve+' Stk bleibt für die Endwägung.':''}</p>
+        <div class="panel-head"><h2>Vielstücke · Anzahl Stück</h2></div>
+        <div class="d2-legend"><span>Verteilt nach Restbedarf und Vorliebe (Punkt = Vorliebe ≠ neutral)</span><span>Lücke = wird beim Wägen mit ${fname} aufgefüllt</span></div>
         <div class="scrollx"><table class="d2-table">
-          <thead><tr><th>Kunde</th><th class="ta-r">Bestellt</th><th class="ta-r">Edel kg</th><th class="ta-c">FK Stk</th><th class="ta-r">Ziel kg</th>${head}<th class="ta-r">≈ Total kg</th></tr></thead>
-          <tbody>${rows}</tbody>
-          <tfoot><tr><td>Verteilt</td><td colspan="4"></td>${foot}<td></td></tr></tfoot>
+          <thead><tr>${th('name','Kunde')}${th('ord','Bestellt','kg','ta-r')}${th('edelKg','Edel','kg','ta-r')}${th('fk','FK','kg','ta-r')}${head}${th('calc','Total','kg ohne Hack','ta-r')}${th('gap','Lücke '+fname,'kg','ta-r')}</tr></thead>
+          <tbody>${rows}${surplusRow}</tbody>
+          <tfoot><tr><td>Verteilt</td><td colspan="3"></td>${foot}<td></td><td class="mono ta-r ${gapSum > plan.hackKg + 0.05 ? 'd2-bad' : ''}" title="Lücken total / ${fname} vorhanden">${fmt(gapSum)} / ${fmt(plan.hackKg)}</td></tr></tfoot>
         </table></div>
+        ${gapSum > plan.hackKg + 0.05 ? `<div class="warn" style="margin-top:10px;">Es hat zu wenig ${fname}, um alle Lücken zu füllen (${fmt(gapSum)} kg nötig, ${fmt(plan.hackKg)} kg da).</div>` : ''}
         <div class="d2-actions">
-          <button class="btn btn-ghost btn-sm" id="d2ResetViel">↺ Eigene Eingaben löschen</button>
+          <button class="btn btn-ghost btn-sm" id="d2ResetViel">↺ Vorschläge neu</button>
           ${d.vielDone ? `<button class="btn btn-ghost btn-sm" id="d2VielOpen">Wieder öffnen</button><button class="btn btn-navy" id="d2GoEnd">Weiter zur Endwägung ›</button>`
             : `<button class="btn btn-navy" id="d2VielDone">✓ Vielstücke abschliessen</button>`}
         </div></div>`;
@@ -2362,31 +2446,29 @@ function renderDispo(){
   if (step === 3) {
     if (!d.vielDone) body = `<div class="panel"><div class="empty">Zuerst die Vielstücke verteilen und abschliessen.</div></div>`;
     else {
-      const fname = plan.filler ? escapeHtml(cutById(plan.filler).name) : '';
-      let tOrd = 0, tEff = 0;
+      let tOrd = 0, tEnd = 0, tFk = 0;
       const rows = slots.map(s => {
-        const ord = slotOrderedKg(s, aid), est = slotEstKg(s, aid, plan), e = d.endKg[s];
-        const eff = numSet(e) ? Number(e) : est; tOrd += ord; tEff += eff;
-        const pct = ord > 0 ? (eff-ord)/ord*100 : 0;
-        const chip = pct >= 0 ? (pct <= 10 ? 'chip-green' : 'chip-green-dark') : (pct >= -10 ? 'chip-orange' : 'chip-red');
-        const sug = hackSuggest(s, aid, plan);
-        const o = orderFor(slotCust(s), aid);
-        const deliv = slotNo(s) > 1 ? '<span class="foot-note" style="margin:0;">wie Paket 1</span>'
-          : `<span class="dispoDeliv" data-order="${o?o.id:''}" style="cursor:pointer;white-space:nowrap;">${escapeHtml(deliveryText(o))} ${deliveryBadge(o)}</span>${hasDelivery(o) && !isDeliveryConfirmed(o) ? ` <button class="btn btn-green btn-sm dispoConfirm" data-order="${o.id}">✓</button>` : ''}`;
-        return `<tr><td class="d2-name">${name(s)}</td><td class="mono ta-r">${fmt(ord)}</td><td class="mono ta-r">${fmt(est)}</td>
-          <td class="ta-r"><input type="number" min="0" step="0.05" class="mono d2Kg ${numSet(e)?'d2-fixed':''}" data-field="endKg" data-slot="${s}" value="${numSet(e)?e:''}" placeholder="kg"></td>
-          <td class="ta-r"><span class="chip ${chip}">${pct>=0?'+':''}${pct.toFixed(0)}%</span></td>
-          ${plan.filler ? `<td class="ta-c"><input type="number" min="0" step="1" class="mono d2Kg" data-field="hackAdd" data-slot="${s}" value="${Number(d.hackAdd[s]||0)||''}" placeholder="0" style="width:56px;">${sug>0?` <button class="btn btn-ghost btn-sm d2Sug" data-slot="${s}" data-n="${sug}" title="Vorschlag übernehmen">+${sug}</button>`:''}</td>` : ''}
-          <td>${deliv}</td></tr>`;
+        const ord = slotOrderedKg(s, aid), e = d.endKg[s], fkFixed = numSet(d.fk[s]);
+        tOrd += ord; tFk += fkSlotCount(s, aid); if (numSet(e)) tEnd += Number(e);
+        let dev = '<span class="d2-sub">-</span>';
+        if (numSet(e) && ord > 0) {
+          const pct = (Number(e)-ord)/ord*100;
+          const chip = Math.abs(pct) <= 5 ? 'chip-green' : (Math.abs(pct) <= 10 ? 'chip-orange' : 'chip-red');
+          dev = `<span class="chip ${chip}">${pct>=0?'+':''}${pct.toFixed(1)}%</span> <span class="mono d2-sub">${Number(e)-ord>=0?'+':''}${fmt(Number(e)-ord)} kg</span>`;
+        }
+        return `<tr><td class="d2-name">${escapeHtml(slotLabel(s, aid))}</td><td class="mono ta-r">${fmt(ord)}</td>
+          <td class="ta-c d2-td">${cell('fk', 'fk', s, fkSlotCount(s, aid), fkFixed)}</td>
+          <td class="ta-c"><input type="text" inputmode="decimal" autocomplete="off" class="mono d2Kg ${numSet(e)?'d2-fixed':''}" data-field="endKg" data-slot="${s}" value="${numSet(e)?e:''}" placeholder="kg"></td>
+          <td class="ta-r">${dev}</td></tr>`;
       }).join('');
       const weighed = slots.filter(s => numSet(d.endKg[s])).length;
       body = `<div class="panel">
         <div class="panel-head"><h2>Endwägung</h2></div>
-        <p class="foot-note" style="margin-top:-6px;">Paket wägen und kg eintragen. Fehlt etwas, mit ${fname||'Hackfleisch'} auffüllen (Vorschlag +N übernehmen), danach das neue Gewicht eintragen. Das Endgewicht geht direkt in die Zahlung. ${plan.filler?'Reserve '+fname+': <b>'+plan.reserve+' Stk</b>.':''}</p>
+        <div class="d2-legend"><span>Fleischkäse bestätigen oder ändern, Paket mit Hack auffüllen, Endgewicht eintragen. Das Endgewicht geht direkt in die Zahlung.</span></div>
         <div class="scrollx"><table class="d2-table">
-          <thead><tr><th>Kunde</th><th class="ta-r">Bestellt</th><th class="ta-r">≈ Gerechnet</th><th class="ta-r">Endgewicht</th><th class="ta-r">Abw.</th>${plan.filler?`<th class="ta-c">+ ${fname} Stk</th>`:''}<th>Lieferart</th></tr></thead>
+          <thead><tr>${th('name','Kunde')}${th('ord','Bestellt','kg','ta-r')}${th('fk','Fleischkäse','Stk à '+fmtKg3(Number((fkCutObj()||{}).pieceKg||FK_KG)),'ta-c')}${th('end','Endgewicht','kg','ta-c')}${th('dev','Abweichung','','ta-r')}</tr></thead>
           <tbody>${rows}</tbody>
-          <tfoot><tr><td>Total</td><td class="mono ta-r">${fmt(tOrd)}</td><td></td><td class="mono ta-r">${fmt(tEff)}</td><td class="ta-r foot-note" style="margin:0;">${weighed}/${slots.length} gewogen</td><td colspan="2"></td></tr></tfoot>
+          <tfoot><tr><td>Total</td><td class="mono ta-r">${fmt(tOrd)}</td><td class="mono ta-c">${tFk}</td><td class="mono ta-c">${weighed ? fmt(tEnd) : '-'}</td><td class="ta-r d2-sub">${weighed}/${slots.length} gewogen</td></tr></tfoot>
         </table></div></div>`;
     }
   }
@@ -2394,38 +2476,59 @@ function renderDispo(){
   el.innerHTML = stepBar + body;
 
   el.querySelectorAll('.d2Step').forEach(b => b.addEventListener('click', e => { ui.dispoStep = Number(e.currentTarget.dataset.step); render(); }));
-  el.querySelectorAll('.d2Cell').forEach(inp => inp.addEventListener('input', e => {
-    const t = e.target, kind = t.dataset.kind, c = t.dataset.cut, s = t.dataset.slot;
+  el.querySelectorAll('.d2-sort').forEach(h => h.addEventListener('click', e => {
+    const k = e.currentTarget.dataset.sort;
+    ui.d2Sort = (ui.d2Sort.key === k) ? {key:k, dir:-ui.d2Sort.dir} : {key:k, dir: k==='name' ? 1 : -1};
+    render();
+  }));
+  const store = (t, val) => {
+    const kind = t.dataset.kind, c = t.dataset.cut, s = t.dataset.slot;
+    if (kind === 'fk') { if (val === null) delete d.fk[s]; else d.fk[s] = val; return; }
     if (!d[kind][c]) d[kind][c] = {};
-    if (t.value === '') delete d[kind][c][s]; else d[kind][c][s] = Math.max(0, Math.round(Number(t.value)));
-    commitTyping();
-  }));
-  el.querySelectorAll('.d2Kg').forEach(inp => inp.addEventListener('input', e => {
-    const t = e.target, f = t.dataset.field, s = t.dataset.slot;
-    if (t.value === '') delete d[f][s]; else d[f][s] = Math.max(0, Number(t.value));
-    commitTyping();
-  }));
-  bindBlurCommit(['.d2Cell','.d2Kg']);
-  el.querySelectorAll('.d2Sug').forEach(b => b.addEventListener('click', e => { const s = e.currentTarget.dataset.slot; d.hackAdd[s] = Number(d.hackAdd[s]||0) + Number(e.currentTarget.dataset.n); commit(); }));
+    if (val === null) delete d[kind][c][s]; else d[kind][c][s] = val;
+  };
+  el.querySelectorAll('.d2Cell').forEach(inp => {
+    inp.addEventListener('focus', e => { e.target.dataset.orig = e.target.value; e.target.dataset.changed = ''; setTimeout(() => { try { e.target.select(); } catch(_) {} }, 0); });
+    inp.addEventListener('input', e => {
+      const t = e.target; t.dataset.changed = '1';
+      const v = t.value.trim().replace(',', '.');
+      store(t, v === '' ? null : Math.max(0, Math.round(Number(v) || 0)));
+      commitTyping();
+    });
+    // Anklicken und wieder verlassen ohne Änderung = Vorschlag bestätigen
+    inp.addEventListener('blur', e => {
+      const t = e.target;
+      if (rendering) return;
+      if (!t.dataset.changed && t.classList.contains('d2-prop')) store(t, Math.max(0, Math.round(Number(t.value) || 0)));
+      commitOnBlur();
+    });
+  });
+  el.querySelectorAll('.d2Kg').forEach(inp => {
+    inp.addEventListener('focus', e => setTimeout(() => { try { e.target.select(); } catch(_) {} }, 0));
+    inp.addEventListener('input', e => {
+      const t = e.target, f = t.dataset.field, s = t.dataset.slot, v = t.value.trim().replace(',', '.');
+      if (v === '' || !isFinite(Number(v))) delete d[f][s]; else d[f][s] = Math.max(0, Number(v));
+      commitTyping();
+    });
+    inp.addEventListener('blur', commitOnBlur);
+  });
   const on = (id, fn) => { const b = document.getElementById(id); if (b) b.addEventListener('click', fn); };
-  on('d2ResetEdel', () => { if (!confirm('Alle eigenen Eingaben bei den Edelstücken löschen?')) return; d.edel = {}; d.edelDone = false; commit(); });
+  on('d2ResetEdel', () => { if (!confirm('Alle Bestätigungen und Änderungen bei den Edelstücken löschen und neu vorschlagen?')) return; d.edel = {}; d.edelDone = false; commit(); });
   on('d2EdelCut', () => {
     const missing = slots.filter(s => !numSet(d.edelKg[s])).length;
     if (missing && !confirm(missing + ' Kunden haben noch kein Edel-Gewicht. Für sie wird mit dem Durchschnittsgewicht gerechnet. Trotzdem abschliessen?')) return;
-    const eAll = edelAll(aid, slots); eCuts.forEach(c => { const cnt = eAll[c] || {}; d.edel[c] = {}; slots.forEach(s => d.edel[c][s] = cnt[s]||0); });
+    eCuts.forEach(c => { const cnt = eAll[c] || {}; d.edel[c] = {}; slots.forEach(s => d.edel[c][s] = cnt[s]||0); });
     d.edelDone = true; ui.dispoStep = 2; commit();
   });
   on('d2EdelOpen', () => { d.edelDone = false; commit(); });
   on('d2GoViel', () => { ui.dispoStep = 2; render(); });
-  on('d2ResetViel', () => { if (!confirm('Alle eigenen Eingaben bei den Vielstücken löschen?')) return; d.viel = {}; d.vielDone = false; commit(); });
+  on('d2ResetViel', () => { if (!confirm('Alle Bestätigungen und Änderungen bei den Vielstücken löschen und neu vorschlagen?')) return; d.viel = {}; d.vielDone = false; commit(); });
   on('d2VielDone', () => {
-    plan.cuts.forEach(c => { d.viel[c] = {}; slots.forEach(s => d.viel[c][s] = plan.counts[c][s]||0); });
+    plan.normal.forEach(c => { d.viel[c] = {}; slots.forEach(s => d.viel[c][s] = plan.counts[c][s]||0); });
     d.vielDone = true; ui.dispoStep = 3; commit();
   });
   on('d2VielOpen', () => { d.vielDone = false; commit(); });
   on('d2GoEnd', () => { ui.dispoStep = 3; render(); });
-  el.querySelectorAll('.dispoDeliv').forEach(x => x.addEventListener('click', e => { const id = e.currentTarget.dataset.order; if (id) openModal('route', id); }));
-  el.querySelectorAll('.dispoConfirm').forEach(x => x.addEventListener('click', e => { const o = state.orders.find(y => y.id === e.currentTarget.dataset.order); if (o) { o.deliveryConfirmed = true; commit(); } }));
 }
 function fmtKg3(n){ return Number(n).toLocaleString('de-CH',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' kg'; }
 
