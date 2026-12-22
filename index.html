@@ -777,6 +777,10 @@ const LOCAL_CACHE_KEY = "hofwerk-cache-v1";
 const LOCAL_BASE_KEY = "hofwerk-base-v1";   // letzter bekannter Server-Stand + ETag
 const STATE_DEFAULTS = () => ({invPcs:{},dispo2:{},allocations:{},routeOrder:{},payments:{},tags:[],animalCuts:{},dispoDone:{},settings:{},tourStart:{}});
 let serverEtag = null, baseState = null, dirty = false;
+// Sicherung gegen Datenverlust: Solange weder ein lokaler Arbeitsstand geladen noch einmal vom Server geholt wurde,
+// enthält die App nur Demo-Daten. Diese dürfen NIE als "lokale Änderung" gelten oder hochgeladen werden.
+let haveRealData = false;
+const looksLikeDemo = st => !st || !Array.isArray(st.animals) || (st.animals.length <= 1 && (!st.animals[0] || st.animals[0].id === 'a1') && (st.customers||[]).length <= 3);
 
 function loadLocalCache(){
   try{
@@ -785,16 +789,20 @@ function loadLocalCache(){
     const raw = localStorage.getItem(LOCAL_CACHE_KEY);
     if (raw){
       const cached = JSON.parse(raw);
-      if (cached && cached.animals){
+      if (cached && cached.animals && !looksLikeDemo(cached)){
         state = Object.assign(STATE_DEFAULTS(), cached);
         migrateState();
+        haveRealData = true;
         return true;
       }
     }
   }catch(e){}
+  // Kein lokaler Arbeitsstand -> Basis verwerfen, damit der Server-Stand 1:1 übernommen wird
+  serverEtag = null; baseState = null;
   return false;
 }
 function saveLocalCache(){
+  if (!haveRealData || looksLikeDemo(state)) return;
   try{ localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(state)); }catch(e){}
 }
 function saveBase(etag, data){
@@ -842,7 +850,8 @@ function merge3(base, local, remote){
 }
 function applyRemote(remote){
   const local = JSON.parse(JSON.stringify(state));
-  const merged = baseState ? merge3(baseState, local, remote) : remote;
+  const merged = (baseState && haveRealData) ? merge3(baseState, local, remote) : remote;
+  haveRealData = true;
   state = Object.assign(STATE_DEFAULTS(), merged);
   migrateState();
   saveLocalCache();
@@ -886,6 +895,9 @@ async function pull(){
     const etag = res.headers.get('ETag');
     const data = await res.json();
     if (etag && etag === serverEtag && !dirty) { setStatus('ok','synchronisiert'); pulling = false; return; }
+    if (data && data.animals && haveRealData && looksLikeDemo(data) && !looksLikeDemo(state)) {
+      setStatus('err','Server enthält nur Demo-Daten - lokaler Stand bleibt erhalten'); pulling = false; render(); return;
+    }
     if (data && data.animals){
       const needPush = applyRemote(data);
       saveBase(etag, data);
@@ -955,6 +967,7 @@ function migrateState(){
 }
 let pushInFlight = false, pushQueued = false;
 async function push(){
+  if (!haveRealData || looksLikeDemo(state)) { setStatus('busy','lädt Daten…'); if (!pulling) pull(); return; } // nie Demo-Daten hochladen
   saveLocalCache();
   if (pushInFlight) { pushQueued = true; return; }
   pushInFlight = true;
@@ -969,6 +982,7 @@ async function push(){
         if (remote && remote.animals) applyRemote(remote);
         saveBase(etag, remote || {});
       }
+      if (looksLikeDemo(state)) throw new Error('Demo-Daten werden nicht gespeichert');
       const body = JSON.stringify(state);
       const res = await fetch(url, {method:'PUT', headers:{'Content-Type':'application/json','if-match':serverEtag,'X-Firebase-ETag':'true'}, body});
       if (res.status === 412) {
