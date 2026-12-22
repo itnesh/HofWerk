@@ -1031,20 +1031,40 @@ function restoreFocus(sg){
   try { el.focus({preventScroll: true}); if (sg.selStart != null && typeof el.setSelectionRange === 'function' && /text|search|tel|url/.test(el.type||'text')) el.setSelectionRange(el.value.length, el.value.length); } catch(e) {}
 }
 const isField = el => !!el && /INPUT|SELECT|TEXTAREA/.test(el.tagName);
+// ---------- Neu zeichnen & Speichern ----------
+// Neu gezeichnet wird verzögert und nie während die Maus gedrückt ist, sonst geht ein Klick ins nächste Feld
+// oder auf einen Knopf verloren. Gespeichert wird gebündelt im Hintergrund.
+let pointerIsDown = false, renderTimer = null, renderPending = false;
+document.addEventListener('pointerdown', () => { pointerIsDown = true; }, true);
+document.addEventListener('pointerup', () => { pointerIsDown = false; if (renderPending) scheduleRender(120); }, true);
+document.addEventListener('pointercancel', () => { pointerIsDown = false; if (renderPending) scheduleRender(120); }, true);
+function scheduleRender(delay){
+  renderPending = true;
+  clearTimeout(renderTimer);
+  renderTimer = setTimeout(() => {
+    if (pointerIsDown) return;                       // pointerup holt es nach
+    renderPending = false;
+    const sg = focusSig(document.activeElement);
+    const y = window.scrollY;
+    render(true);
+    window.scrollTo(0, y);
+    restoreFocus(sg);
+  }, delay == null ? 250 : delay);
+}
+function schedulePush(delay){
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(push, delay == null ? 800 : delay);
+}
+// Für Klicks/Auswahl: neu zeichnen + gebündelt speichern
 function commit(){
-  // Ausgelöst aus einem Eingabefeld (z.B. Datum/Auswahl geändert, dann Tab): erst nach dem Fokuswechsel neu zeichnen
-  if (isField(document.activeElement)) {
-    setTimeout(() => { const sg = focusSig(document.activeElement); const y = window.scrollY; saveLocalCache(); render(); window.scrollTo(0, y); restoreFocus(sg); }, 0);
-    if(saveTimer) clearTimeout(saveTimer);
-    saveTimer = setTimeout(push, 600);
-    return;
-  }
-  const scrollY = window.scrollY;
   saveLocalCache();
+  schedulePush();
+  // Ausgelöst aus einem Eingabefeld (z.B. Auswahl geändert): verzögert neu zeichnen, Fokus bleibt
+  if (isField(document.activeElement) || pointerIsDown) { scheduleRender(); return; }
+  clearTimeout(renderTimer); renderPending = false;
+  const scrollY = window.scrollY;
   render();
   window.scrollTo(0, scrollY);
-  if(saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(push, 600);
 }
 // Für laufende Texteingabe: nur Wert im Speicher aktualisieren, NICHT neu zeichnen und NICHT speichern.
 // Gespeichert wird erst beim Verlassen des Feldes (commitOnBlur) - Sicherheitsnetz: wenn die App in den Hintergrund geht.
@@ -1052,20 +1072,12 @@ function commitTyping(){
   dirty = true;
   saveLocalCache();
 }
-// Beim Verlassen des Feldes (Blur/Tab): sofort neu zeichnen + zügig speichern
+// Beim Verlassen des Feldes: nur wenn etwas geändert wurde -> verzögert neu zeichnen + gebündelt speichern
 function commitOnBlur(){
-  if (rendering) return;
+  if (rendering || !dirty) return;
   saveLocalCache();
-  if(saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(push, 150);
-  // erst neu zeichnen, wenn der Fokus beim nächsten Feld angekommen ist, dann dort wieder setzen
-  setTimeout(() => {
-    const sg = focusSig(document.activeElement);
-    const scrollY = window.scrollY;
-    render(true);
-    window.scrollTo(0, scrollY);
-    restoreFocus(sg);
-  }, 0);
+  schedulePush();
+  scheduleRender();
 }
 
 // Beim Verlassen eines Tipp-Feldes (Blur/Tab) synchronisieren
@@ -2518,7 +2530,7 @@ function renderDispo(){
     inp.addEventListener('blur', e => {
       const t = e.target;
       if (rendering) return;
-      if (!t.dataset.changed && t.classList.contains('d2-prop')) store(t, Math.max(0, Math.round(Number(t.value) || 0)));
+      if (!t.dataset.changed && t.classList.contains('d2-prop')) { store(t, Math.max(0, Math.round(Number(t.value) || 0))); dirty = true; }
       commitOnBlur();
     });
   });
