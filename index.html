@@ -867,6 +867,7 @@ function migrateState(){
   if (!state.dispoDone) state.dispoDone = {};
   if (!state.settings) state.settings = {};
   if (!state.tourStart) state.tourStart = {};
+  if (Array.isArray(state.customers)) pruneTags();
   if (!state.invPcs) state.invPcs = {};
   if (!state.dispo2) state.dispo2 = {};
   (state.cuts||[]).forEach(c => { if (!c.kind && c.name !== 'Fleischkäse') c.kind = (c.id==='hkf' || c.name==='Hackfleisch') ? 'ausgleich' : (['brt','gsn','vor','plz'].includes(c.id) ? 'viel' : 'edel'); });
@@ -1448,7 +1449,10 @@ function custMatches(cu, q){
   q = norm(q);
   return norm(cu.name).includes(q) || norm(cu.address).includes(q) || (cu.groups||[]).some(g => norm(g).includes(q));
 }
-function groupOptions(){ return [...state.tags.map(t=>({v:t,l:t})), {v:'__none__',l:'Ohne Gruppe'}]; }
+// Nur Gruppen, die mindestens ein Kunde hat. Unbenutzte werden aus der Liste entfernt.
+function usedTags(){ const u = new Set(); (state.customers||[]).forEach(c => (c.groups||[]).forEach(g => u.add(g))); return u; }
+function pruneTags(){ const u = usedTags(); state.tags = (state.tags||[]).filter(t => u.has(t)); u.forEach(t => { if (!state.tags.includes(t)) state.tags.push(t); }); }
+function groupOptions(){ const u = usedTags(); return [...state.tags.filter(t=>u.has(t)).map(t=>({v:t,l:t})), {v:'__none__',l:'Ohne Gruppe'}]; }
 function custInGroup(cu, sel){
   if (!Array.isArray(sel) || !sel.length) return true;
   const gs = cu.groups || [];
@@ -1664,7 +1668,7 @@ function bindEstimate(root, cu, cls){
 function modalCustomer(id){
   const cu = customerById(id); if (!cu) return null;
   const groups = cu.groups || [];
-  const otherTags = state.tags.filter(t => !groups.includes(t));
+  const used = usedTags(); const otherTags = state.tags.filter(t => used.has(t) && !groups.includes(t));
   const geoInfo = cu.address && cu.geo && cu.geo.addr===cu.address
     ? (cu.geo.failed ? '<div class="geo-bad">Adresse auf der Karte nicht gefunden - bitte prüfen</div>' : '<div class="geo-ok">📍 auf der Karte gefunden</div>') : '';
   return {
@@ -1706,7 +1710,7 @@ function modalCustomer(id){
       q('.custNoPay').addEventListener('change', e => { if (e.target.checked) delete cu.noPay; else cu.noPay = true; commit(); });
       bindEstimate(root, cu, 'custEst');
       root.querySelectorAll('.pref-btn').forEach(b => b.addEventListener('click', e => { if(!cu.prefs) cu.prefs = {}; cu.prefs[e.currentTarget.dataset.cut] = Number(e.currentTarget.dataset.val); commit(); }));
-      root.querySelectorAll('.tagRemove').forEach(b => b.addEventListener('click', e => { cu.groups = (cu.groups||[]).filter(g=>g!==e.currentTarget.dataset.tag); commit(); }));
+      root.querySelectorAll('.tagRemove').forEach(b => b.addEventListener('click', e => { cu.groups = (cu.groups||[]).filter(g=>g!==e.currentTarget.dataset.tag); pruneTags(); commit(); }));
       root.querySelectorAll('.tagPick').forEach(b => b.addEventListener('click', e => { if(!cu.groups) cu.groups=[]; if(!cu.groups.includes(e.currentTarget.dataset.tag)) cu.groups.push(e.currentTarget.dataset.tag); commit(); }));
       q('.tagNewInput').addEventListener('keydown', e => {
         if (e.key !== 'Enter') return;
@@ -1719,7 +1723,7 @@ function modalCustomer(id){
       });
       q('#mDelCust').addEventListener('click', () => {
         if(!confirm('Kunde wirklich endgültig löschen? (Alternative: nur inaktiv setzen)')) return;
-        state.customers = state.customers.filter(c=>c.id!==id);
+        state.customers = state.customers.filter(c=>c.id!==id); pruneTags();
         ui.modal = null; renderModal(); commit();
       });
     }
