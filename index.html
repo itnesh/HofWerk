@@ -165,6 +165,8 @@
   td input[type=date]{min-width:150px;}
   .kind-ic{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 5px;border-radius:7px;font-size:12px;font-weight:800;line-height:1;flex-shrink:0;vertical-align:middle;}
   .inv-name{display:flex;align-items:center;gap:8px;}
+  .inv-name input{min-width:120px !important;}
+  select.cutKind{min-width:150px;}
   .inv-num{width:92px !important;text-align:center;}
   tr.inv-group td{padding-top:16px !important;font-weight:700;font-size:13px;border-bottom:none !important;}
   .d2-steps{display:flex;align-items:center;gap:0;margin:0 0 14px;flex-wrap:wrap;}
@@ -196,6 +198,7 @@
   .d2-fixed{color:#111814 !important;font-style:normal;font-weight:700;box-shadow:0 0 0 2px var(--accent) !important;}
   .d2-td{position:relative;white-space:nowrap;}
   .d2-x{display:inline-flex;align-items:center;justify-content:center;width:58px;height:36px;border-radius:10px;background:#FDECEC;color:#D9534F;font-weight:800;font-size:15px;}
+  .d2-x-sm{width:26px;height:22px;font-size:11px;border-radius:7px;}
   .d2-pref{position:absolute;top:1px;right:calc(50% - 36px);min-width:15px;height:15px;padding:0 3px;border-radius:8px;color:#fff;font-size:9px;font-weight:800;line-height:15px;text-align:center;}
   .d2-table .d2-name{white-space:nowrap;font-weight:600;}
   .d2-gap{color:#B5541A;font-weight:700;}
@@ -989,14 +992,16 @@ async function push(){
 // Für Klicks/Auswahl: sofort neu zeichnen + debounced speichern
 // Fokus über ein Neuzeichnen hinweg behalten (Tab springt sonst an den Seitenanfang).
 // Merkt sich das fokussierte Feld (id oder Klasse + data-Attribute + Position) und setzt den Fokus danach wieder.
+// data-Attribute ohne flüchtige Markierungen (orig/changed)
+function dsKey(el){ const o = Object.assign({}, el.dataset); delete o.orig; delete o.changed; return JSON.stringify(o); }
 function focusSig(el){
   if (!el || el === document.body || !el.tagName || !/INPUT|SELECT|TEXTAREA|BUTTON|A/.test(el.tagName)) return null;
   const inModal = !!el.closest('#modalRoot');
   const scope = inModal ? document.getElementById('modalRoot') : document;
   if (el.id) return {id: el.id};
   const cls = Array.from(el.classList).filter(c => !/^(sel|on|active|d2-fixed)$/.test(c))[0] || '';
-  const ds = JSON.stringify(Object.assign({}, el.dataset));
-  const same = Array.from(scope.querySelectorAll(el.tagName.toLowerCase() + (cls ? '.' + CSS.escape(cls) : ''))).filter(x => JSON.stringify(Object.assign({}, x.dataset)) === ds);
+  const ds = dsKey(el);
+  const same = Array.from(scope.querySelectorAll(el.tagName.toLowerCase() + (cls ? '.' + CSS.escape(cls) : ''))).filter(x => dsKey(x) === ds);
   return {inModal, tag: el.tagName, cls, ds, idx: Math.max(0, same.indexOf(el)), selStart: (typeof el.selectionStart === 'number' ? el.selectionStart : null)};
 }
 function restoreFocus(sg){
@@ -1005,7 +1010,7 @@ function restoreFocus(sg){
   if (sg.id) el = document.getElementById(sg.id);
   else {
     const scope = sg.inModal ? document.getElementById('modalRoot') : document;
-    const same = Array.from(scope.querySelectorAll(sg.tag.toLowerCase() + (sg.cls ? '.' + CSS.escape(sg.cls) : ''))).filter(x => JSON.stringify(Object.assign({}, x.dataset)) === sg.ds);
+    const same = Array.from(scope.querySelectorAll(sg.tag.toLowerCase() + (sg.cls ? '.' + CSS.escape(sg.cls) : ''))).filter(x => dsKey(x) === sg.ds);
     el = same[sg.idx] || null;
   }
   if (!el || el === document.activeElement) return;
@@ -2394,7 +2399,7 @@ function renderDispo(){
     const weighed = slots.filter(s => numSet(d.edelKg[s])).length;
     body = `<div class="panel">
       <div class="panel-head"><h2>Edelstücke · Kunde für Kunde</h2></div>
-      <div class="d2-legend"><span><i class="d2-lg-prop">3</i> Vorschlag</span><span><i class="d2-lg-fix">3</i> bestätigt / geändert</span><span>${noCell} will nicht</span><span><span class="d2-star">★</span> letztes Mal leer ausgegangen</span><span>Klick auf Spaltenkopf = sortieren</span></div>
+      <div class="d2-legend"><span><i class="d2-lg-prop">3</i> Vorschlag</span><span><i class="d2-lg-fix">3</i> bestätigt / geändert</span><span><span class="d2-x d2-x-sm">✕</span> will nicht</span><span><span class="d2-star">★</span> letztes Mal leer ausgegangen</span><span>Klick auf Spaltenkopf = sortieren</span></div>
       <div class="scrollx"><table class="d2-table">
         <thead><tr>${th('name','Kunde')}${th('ord','Bestellt','kg','ta-r')}${head}${th('edelKg','Edel gewogen','kg, ohne FK','ta-c')}</tr></thead>
         <tbody>${rows}</tbody>
