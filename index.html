@@ -951,7 +951,39 @@ async function push(){
   if (pushQueued) { pushQueued = false; push(); }
 }
 // Für Klicks/Auswahl: sofort neu zeichnen + debounced speichern
+// Fokus über ein Neuzeichnen hinweg behalten (Tab springt sonst an den Seitenanfang).
+// Merkt sich das fokussierte Feld (id oder Klasse + data-Attribute + Position) und setzt den Fokus danach wieder.
+function focusSig(el){
+  if (!el || el === document.body || !el.tagName || !/INPUT|SELECT|TEXTAREA|BUTTON|A/.test(el.tagName)) return null;
+  const inModal = !!el.closest('#modalRoot');
+  const scope = inModal ? document.getElementById('modalRoot') : document;
+  if (el.id) return {id: el.id};
+  const cls = Array.from(el.classList).filter(c => !/^(sel|on|active|d2-fixed)$/.test(c))[0] || '';
+  const ds = JSON.stringify(Object.assign({}, el.dataset));
+  const same = Array.from(scope.querySelectorAll(el.tagName.toLowerCase() + (cls ? '.' + CSS.escape(cls) : ''))).filter(x => JSON.stringify(Object.assign({}, x.dataset)) === ds);
+  return {inModal, tag: el.tagName, cls, ds, idx: Math.max(0, same.indexOf(el)), selStart: (typeof el.selectionStart === 'number' ? el.selectionStart : null)};
+}
+function restoreFocus(sg){
+  if (!sg) return;
+  let el = null;
+  if (sg.id) el = document.getElementById(sg.id);
+  else {
+    const scope = sg.inModal ? document.getElementById('modalRoot') : document;
+    const same = Array.from(scope.querySelectorAll(sg.tag.toLowerCase() + (sg.cls ? '.' + CSS.escape(sg.cls) : ''))).filter(x => JSON.stringify(Object.assign({}, x.dataset)) === sg.ds);
+    el = same[sg.idx] || null;
+  }
+  if (!el || el === document.activeElement) return;
+  try { el.focus({preventScroll: true}); if (sg.selStart != null && typeof el.setSelectionRange === 'function' && /text|search|tel|url/.test(el.type||'text')) el.setSelectionRange(el.value.length, el.value.length); } catch(e) {}
+}
+const isField = el => !!el && /INPUT|SELECT|TEXTAREA/.test(el.tagName);
 function commit(){
+  // Ausgelöst aus einem Eingabefeld (z.B. Datum/Auswahl geändert, dann Tab): erst nach dem Fokuswechsel neu zeichnen
+  if (isField(document.activeElement)) {
+    setTimeout(() => { const sg = focusSig(document.activeElement); const y = window.scrollY; saveLocalCache(); render(); window.scrollTo(0, y); restoreFocus(sg); }, 0);
+    if(saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(push, 600);
+    return;
+  }
   const scrollY = window.scrollY;
   saveLocalCache();
   render();
@@ -967,12 +999,17 @@ function commitTyping(){
 }
 // Beim Verlassen des Feldes (Blur/Tab): sofort neu zeichnen + zügig speichern
 function commitOnBlur(){
-  const scrollY = window.scrollY;
   saveLocalCache();
-  render(true);
-  window.scrollTo(0, scrollY);
   if(saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(push, 150);
+  // erst neu zeichnen, wenn der Fokus beim nächsten Feld angekommen ist, dann dort wieder setzen
+  setTimeout(() => {
+    const sg = focusSig(document.activeElement);
+    const scrollY = window.scrollY;
+    render(true);
+    window.scrollTo(0, scrollY);
+    restoreFocus(sg);
+  }, 0);
 }
 
 // Beim Verlassen eines Tipp-Feldes (Blur/Tab) synchronisieren
@@ -1501,7 +1538,7 @@ const fmtDate = d => d ? d.split('-').reverse().join('.') : '-';
 function sortedAnimals(){ return state.animals.slice().sort((a,b)=>(b.slaughterdate||"").localeCompare(a.slaughterdate||"")); }
 function addAnimal(){
   const id = nextId();
-  state.animals.push({id, name:"Neues Tier", birthdate:"", slaughterdate:"", slaughterWeight:0, pricePerKg:24});
+  state.animals.push({id, name:"Neues Tier", birthdate:"", slaughterdate:"", slaughterWeight:0, pricePerKg:38});
   state.inventory[id] = {};
   state.animalCuts[id] = state.cuts.map(c=>c.id);
   return id;
