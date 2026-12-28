@@ -161,7 +161,7 @@
   /* Zahlenfelder ohne Pfeile */
   input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
   input[type=number]{-moz-appearance:textfield;appearance:textfield;}
-  td input[type=text]:not(.d2Cell):not(.d2Kg){min-width:140px;}
+  td input[type=text]:not(.d2Cell):not(.d2Kg):not(.d2Nr){min-width:140px;}
   td input[type=date]{min-width:150px;}
   .kind-ic{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 5px;border-radius:7px;font-size:12px;font-weight:800;line-height:1;flex-shrink:0;vertical-align:middle;}
   .inv-name{display:flex;align-items:center;gap:8px;}
@@ -214,6 +214,7 @@
   .d2-pref{position:absolute;top:1px;right:calc(50% - 36px);min-width:15px;height:15px;padding:0 3px;border-radius:8px;color:#fff;font-size:9px;font-weight:800;line-height:15px;text-align:center;}
   .d2-table .d2-name{white-space:nowrap;font-weight:600;}
   .d2Nr{display:block;margin:4px auto 0;width:58px !important;min-height:26px !important;height:26px;padding:2px 4px !important;font-size:12px !important;text-align:center;border-radius:8px !important;}
+  .dnd-nums{font-size:12px;font-weight:700;color:#7A5A00;margin-top:2px;white-space:normal;}
   .d2-fk{font-weight:700;color:#B5541A;}
   .d2-table input.d2-end{width:84px;font-weight:700;}
   .d2-gap{color:#B5541A;font-weight:700;}
@@ -2712,7 +2713,7 @@ function renderRouteBoard(){
     return `<div class="dnd-card" data-order="${o.id}" data-cust="${o.customerId}">
       <span class="dnd-handle" title="Ziehen">⠿</span>
       <div class="dnd-main"><div class="dnd-name">${o.delivered?'✓ ':''}${escapeHtml(cu.name)}${hasDelivery(o) && !isDeliveryConfirmed(o) ? ' <span class="chip chip-orange" style="font-size:10px;padding:1px 7px;">Vorschlag</span>' : ''}</div>
-        <div class="dnd-sub"><span class="mono">${dispoEndKg(o)!=null ? fmt(dispoEndKg(o))+' kg ✓' : fmt(o.orderedKg)+' kg'}</span>${cutNumsText(o)?' · <b>'+escapeHtml(cutNumsText(o))+'</b>':''}${cu.address?'':' · <span style="color:var(--red);">keine Adresse</span>'}${o.routeComment?' · ⚠ '+escapeHtml(o.routeComment):''}</div>
+        <div class="dnd-sub"><span class="mono">${dispoEndKg(o)!=null ? fmt(dispoEndKg(o))+' kg ✓' : fmt(o.orderedKg)+' kg'}</span>${cu.address?'':' · <span style="color:var(--red);">keine Adresse</span>'}${o.routeComment?' · ⚠ '+escapeHtml(o.routeComment):''}</div>${cutNumsText(o)?`<div class="dnd-nums">🔢 ${escapeHtml(cutNumsText(o))}</div>`:''}
         ${gs.length ? `<div class="dnd-sub">📦 + ${gs.map(x=>escapeHtml(customerById(x.customerId).name)+' ('+fmt(x.orderedKg)+' kg)').join(', ')}</div>` : ''}</div>
     </div>`; };
   if (isMobile()) {
