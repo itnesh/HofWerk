@@ -212,6 +212,7 @@
   .d2-x-sm{width:26px;height:22px;font-size:11px;border-radius:7px;}
   .d2-pref{position:absolute;top:1px;right:calc(50% - 36px);min-width:15px;height:15px;padding:0 3px;border-radius:8px;color:#fff;font-size:9px;font-weight:800;line-height:15px;text-align:center;}
   .d2-table .d2-name{white-space:nowrap;font-weight:600;}
+  .d2-fk{font-weight:700;color:#B5541A;}
   .d2-table input.d2-end{width:84px;font-weight:700;}
   .d2-gap{color:#B5541A;font-weight:700;}
   .d2-surplus td{background:#F6F7F6;color:var(--sub);}
@@ -2431,7 +2432,7 @@ function fkSlotProp(slot, aid){
   const base = Math.floor(w/n), extra = w - base*n;
   return base + (slotNo(slot) <= extra ? 1 : 0);
 }
-function fkSlotCount(slot, aid){ const v = ((state.dispo2||{})[aid]||{}).fk; return (v && numSet(v[slot])) ? Number(v[slot]) : fkSlotProp(slot, aid); }
+function fkSlotCount(slot, aid){ return fkSlotProp(slot, aid); } // fix gemäss Bestellung
 function fkKgOf(slot, aid){ const fk = fkCutObj(); return fkSlotCount(slot, aid) * Number(fk ? fk.pieceKg||FK_KG : FK_KG); }
 function edelEstKg(slot, aid){ const all = edelAll(aid, dispoSlots(aid)); return edelCuts(aid).reduce((t,cid) => t + ((all[cid]||{})[slot]||0) * avgKg(aid, cid), 0); }
 function edelKgOf(slot, aid, cache){
@@ -2608,8 +2609,8 @@ function renderDispo(){
         }
         return `<tr><td class="d2-name">${escapeHtml(slotLabel(s, aid))}</td>
           <td class="mono ta-r">${fmt(ord)}</td><td class="mono ta-r">${fmt(edelKgOf(s,aid,plan.cache))}</td>
-          <td class="ta-c d2-td">${cell('fk', 'fk', s, fkSlotCount(s, aid), numSet(d.fk[s]))}</td>
           ${cells}
+          <td class="mono ta-c d2-fk">${fkSlotCount(s, aid) || '-'}</td>
           <td class="ta-c"><input type="text" inputmode="decimal" autocomplete="off" name="d2k" class="mono d2Kg d2-end ${numSet(e)?'d2-fixed':''}" data-field="endKg" data-slot="${s}" value="${numSet(e)?e:''}" placeholder="kg"></td>
           <td class="ta-r">${dev}</td></tr>`;
       }).join('');
@@ -2618,7 +2619,7 @@ function renderDispo(){
         <div class="panel-head"><h2>Vielstücke & Endgewicht</h2></div>
         <div class="d2-legend"><span>Stückzahlen sind Richtwerte (nach Restbedarf, Vorlieben eingerechnet)</span><span>Paket auf der Waage fertig machen, dann Endgewicht (IST) eintragen - geht direkt in die Zahlung</span></div>
         <div class="scrollx"><table class="d2-table">
-          <thead><tr>${th('name','Kunde')}${th('ord','Bestellt','kg','ta-r')}${th('edelKg','Edel','kg','ta-r')}${th('fk','Fleischkäse','Stk','ta-c')}${head}${th('end','Endgewicht','IST kg','ta-c')}${th('dev','Abw.','','ta-r')}</tr></thead>
+          <thead><tr>${th('name','Kunde')}${th('ord','Bestellt','kg','ta-r')}${th('edelKg','Edel','kg','ta-r')}${head}${th('fk','Fleischkäse','Stk lt. Bestellung','ta-c')}${th('end','Endgewicht','IST kg','ta-c')}${th('dev','Abw.','','ta-r')}</tr></thead>
           <tbody>${rows}</tbody>
           <tfoot><tr><td>Total</td><td class="mono ta-r">${fmt(tOrd)}</td><td colspan="${2 + plan.normal.length}"></td><td class="mono ta-c">${weighed ? fmt(tEnd) : '-'}</td><td class="ta-r d2-sub">${weighed}/${slots.length} gewogen</td></tr></tfoot>
         </table></div>
@@ -2687,7 +2688,7 @@ function renderDispo(){
   });
   on('d2EdelOpen', () => { d.edelDone = false; commit(); });
   on('d2GoViel', () => { ui.dispoStep = 2; render(); });
-  on('d2ResetViel', () => { if (!confirm('Alle Bestätigungen und Änderungen bei den Vielstücken löschen und neu vorschlagen? Endgewichte bleiben.')) return; d.viel = {}; d.vielDone = false; commit(); });
+  on('d2ResetViel', () => { if (!confirm('Alle Bestätigungen und Änderungen bei den Vielstücken löschen und neu vorschlagen? Endgewichte bleiben.')) return; d.viel = {}; d.fk = {}; d.vielDone = false; commit(); });
   on('d2VielDone', () => {
     plan.normal.forEach(c => { d.viel[c] = {}; slots.forEach(s => d.viel[c][s] = plan.counts[c][s]||0); });
     d.vielDone = true; ui.dispoStep = 3; commit();
