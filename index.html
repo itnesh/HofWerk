@@ -2380,7 +2380,48 @@ function edelAll(aid, slots){
     }
     if (!did) break;
   }
+  // Abwechslung über mehrere Tiere: Sorte, die der Kunde beim letzten abgeschlossenen Tier hatte, gegen eine Sorte
+  // tauschen, bei der er damals leer ausging (gleiche kg, der andere Kunde verliert keine Sorte).
+  const last = {}; slots.forEach(sl => last[sl] = lastEdelOf(slotCust(sl), aid));
+  for (let round = 0; round < 200; round++) {
+    let did = false;
+    outer2:
+    for (const s2 of slots) {
+      const L = last[s2]; if (!L) continue;
+      for (const c1 of cuts) {
+        // c1: hatte s2 letztes Mal nicht (obwohl es das gab), möchte es, hat es jetzt auch nicht
+        if (out[c1][s2] !== 0 || !edelYes(s2, c1) || (L[c1]||0) > 0 || !L.__avail[c1] || fixedCell(c1, s2)) continue;
+        for (const c2 of cuts) {
+          // c2: hatte s2 letztes Mal schon und hat es jetzt wieder
+          if (c2 === c1 || out[c2][s2] < 1 || !((L[c2]||0) > 0) || fixedCell(c2, s2)) continue;
+          const dKg = avgKg(aid, c1) - avgKg(aid, c2);
+          if (Math.abs(dKg) > tol) continue;
+          // Tauschpartner: hat mind. 2x c1, möchte c2
+          const s1 = slots.find(x => x !== s2 && out[c1][x] >= 2 && edelYes(x, c2) && !fixedCell(c1, x) && !fixedCell(c2, x));
+          if (!s1) continue;
+          out[c1][s1]--; out[c1][s2]++; out[c2][s2]--; out[c2][s1]++;
+          got[s1] -= dKg; got[s2] += dKg;
+          did = true; break outer2;
+        }
+      }
+    }
+    if (!did) break;
+  }
   return out;
+}
+// Edelstücke, die ein Kunde beim letzten abgeschlossenen Tier (Cut) bekommen hat: {Sorte: Stück, __avail: {Sorte: true}}
+function lastEdelOf(custId, aid){
+  const cur = animalById(aid); const curDate = (cur && cur.slaughterdate) || '9999';
+  const prev = state.animals.filter(a => a.id!==aid && (a.slaughterdate||'') < curDate && state.dispo2 && state.dispo2[a.id] && state.dispo2[a.id].edelDone)
+    .sort((a,b) => (b.slaughterdate||'').localeCompare(a.slaughterdate||''));
+  for (const a of prev) {
+    const o = orderFor(custId, a.id);
+    if (!o || o.status !== ORDER_STATUS.ORDERED) continue;
+    const e = state.dispo2[a.id].edel || {}, res = {__avail:{}};
+    Object.keys(e).forEach(c => { res.__avail[c] = pcsEff(a.id, c) > 0; res[c] = Object.keys(e[c]||{}).filter(k => slotCust(k)===custId).reduce((t,k)=>t+Number(e[c][k]||0),0); });
+    return res;
+  }
+  return null;
 }
 function edelCounts(aid, cid, slots){ return (edelAll(aid, slots)[cid]) || {}; }
 function fkSlotProp(slot, aid){
