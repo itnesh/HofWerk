@@ -2667,19 +2667,30 @@ function renderDispo(){
     if (!d[kind][c]) d[kind][c] = {};
     if (val === null) delete d[kind][c][s]; else d[kind][c][s] = val;
   };
+  // Zelle sofort als bestätigt markieren (ohne Neuaufbau) und Spaltenkopf nachführen
+  const markFixed = t => {
+    t.classList.remove('d2-prop'); t.classList.add('d2-fixed'); t.title = 'bestätigt';
+    const c = t.dataset.cut, kind = t.dataset.kind;
+    if (kind === 'fk') return;
+    const head = el.querySelector(`.d2-sort[data-sort="${kind==='edel'?'e:':'v:'}${c}"]`);
+    const cells = el.querySelectorAll(`.d2Cell[data-kind="${kind}"][data-cut="${c}"]`);
+    if (head && [...cells].every(x => x.classList.contains('d2-fixed'))) head.classList.add('d2-coldone');
+  };
+  const markKg = t => { t.classList.toggle('d2-fixed', t.value.trim() !== ''); };
   el.querySelectorAll('.d2Cell').forEach(inp => {
     inp.addEventListener('focus', e => { e.target.dataset.orig = e.target.value; e.target.dataset.changed = ''; });
     inp.addEventListener('input', e => {
       const t = e.target; t.dataset.changed = '1';
       const v = t.value.trim().replace(',', '.');
       store(t, v === '' ? null : Math.max(0, Math.round(Number(v) || 0)));
+      if (v !== '') markFixed(t); else { t.classList.add('d2-prop'); t.classList.remove('d2-fixed'); }
       commitTyping();
     });
     // Anklicken und wieder verlassen ohne Änderung = Vorschlag bestätigen
     inp.addEventListener('blur', e => {
       const t = e.target;
       if (rendering) return;
-      if (!t.dataset.changed && t.classList.contains('d2-prop')) { store(t, Math.max(0, Math.round(Number(t.value) || 0))); dirty = true; }
+      if (!t.dataset.changed && t.classList.contains('d2-prop')) { store(t, Math.max(0, Math.round(Number(t.value) || 0))); dirty = true; markFixed(t); }
       commitOnBlur();
     });
   });
@@ -2687,6 +2698,7 @@ function renderDispo(){
     inp.addEventListener('input', e => {
       const t = e.target, f = t.dataset.field, s = t.dataset.slot, v = t.value.trim().replace(',', '.');
       if (v === '' || !isFinite(Number(v))) delete d[f][s]; else d[f][s] = Math.max(0, Number(v));
+      markKg(t);
       commitTyping();
     });
     inp.addEventListener('blur', commitOnBlur);
