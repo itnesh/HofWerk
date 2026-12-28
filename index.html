@@ -168,6 +168,7 @@
   .inv-name input{min-width:120px !important;}
   select.cutKind{min-width:150px;}
   .inv-num{width:92px !important;text-align:center;}
+  .inv-miss{color:#B5541A;font-weight:700;font-size:12px;}
   .inv-calc{background:#F1F3F2 !important;color:#8A938E !important;font-style:italic;box-shadow:none !important;border-color:transparent !important;cursor:not-allowed;}
   .inv-total td{font-weight:800;border-top:2px solid #E3E8E5 !important;padding-top:12px !important;}
   .inv-add{display:grid;grid-template-columns:1fr 1.6fr;gap:12px;margin-top:16px;}
@@ -1048,11 +1049,15 @@ let pointerIsDown = false, renderTimer = null, renderPending = false;
 document.addEventListener('pointerdown', () => { pointerIsDown = true; }, true);
 document.addEventListener('pointerup', () => { pointerIsDown = false; if (renderPending) scheduleRender(120); }, true);
 document.addEventListener('pointercancel', () => { pointerIsDown = false; if (renderPending) scheduleRender(120); }, true);
+const isTextField = el => !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/checkbox|radio|button|submit/.test(el.type)));
+// Fokus ausserhalb der Eingabefelder -> anstehendes Neuzeichnen nachholen
+document.addEventListener('focusout', () => setTimeout(() => { if (renderPending && !isTextField(document.activeElement)) scheduleRender(60); }, 0), true);
 function scheduleRender(delay){
   renderPending = true;
   clearTimeout(renderTimer);
   renderTimer = setTimeout(() => {
     if (pointerIsDown) return;                       // pointerup holt es nach
+    if (isTextField(document.activeElement)) return; // erst wenn das Feld verlassen wird (focusout holt es nach)
     renderPending = false;
     const sg = focusSig(document.activeElement);
     const y = window.scrollY;
@@ -1070,7 +1075,7 @@ function commit(){
   saveLocalCache();
   schedulePush();
   // Ausgelöst aus einem Eingabefeld (z.B. Auswahl geändert): verzögert neu zeichnen, Fokus bleibt
-  if (isField(document.activeElement) || pointerIsDown) { scheduleRender(); return; }
+  if (isTextField(document.activeElement) || pointerIsDown) { scheduleRender(); return; }
   clearTimeout(renderTimer); renderPending = false;
   const scrollY = window.scrollY;
   render();
@@ -1541,8 +1546,6 @@ function renderModal(){
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.modal) closeModal(); });
 // Zahlenfelder: beim Hineinklicken/Tabben den ganzen Inhalt markieren, damit man direkt überschreiben kann
-// Nur beim Hineinspringen per Tastatur (Tab) - mit der Maus bleibt normales Markieren möglich
-document.addEventListener('focusin', e => { const t = e.target; if (pointerIsDown) return; if (t && t.tagName === 'INPUT' && (t.type === 'number' || t.inputMode === 'decimal' || t.inputMode === 'numeric')) setTimeout(() => { if (document.activeElement === t) { try { t.select(); } catch(_) {} } }, 0); });
 // Markierten Text nie per Ziehen in ein anderes Feld verschieben
 document.addEventListener('dragstart', e => { const t = e.target; if (t && (t.nodeType === 3 || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) e.preventDefault(); }, true);
 document.addEventListener('drop', e => { const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) e.preventDefault(); }, true);
@@ -2045,6 +2048,23 @@ function fkPieceLabel(){
 }
 
 // ---------- TAB: INVENTAR ----------
+// Gerechnete Werte im Inventar (graues Feld + Ø), auch live beim Tippen aktualisiert
+function invCalcVal(aid, cid){
+  const kg = invKgOf(aid, cid), n = pcsEff(aid, cid);
+  if (countsPieces(cid)) return (n > 0 && kg > 0) ? (kg/n).toFixed(2) : '';
+  return n > 0 ? '≈ ' + n : '';
+}
+function invAvgHtml(aid, cid){
+  const kg = invKgOf(aid, cid), n = pcsEff(aid, cid);
+  if (n > 0 && kg > 0) return `<span class="mono" style="font-weight:700;">${fmtKg3(kg/n)}</span>`;
+  if (countsPieces(cid) && kg > 0) return '<span class="inv-miss">Stück fehlt</span>';
+  if (countsPieces(cid) && n > 0) return '<span class="inv-miss">kg fehlt</span>';
+  return '<span class="d2-sub">-</span>';
+}
+function refreshInvRow(aid, cid){
+  const c = document.querySelector(`[data-calc="${cid}"]`); if (c) c.value = invCalcVal(aid, cid);
+  const a = document.querySelector(`[data-avg="${cid}"]`); if (a) a.innerHTML = invAvgHtml(aid, cid);
+}
 function renderInventar(){
   const animalId = ui.selectedAnimalId;
   if (!state.inventory[animalId]) state.inventory[animalId] = {};
@@ -2064,8 +2084,9 @@ function renderInventar(){
     const cut = cutById(cid);
     if (!cut) return "";
     const kind = cutKind(cut), isFk = kind === 'fk';
-    const sep = kind !== lastKind ? `<tr class="inv-group"><td colspan="7">${kindIcon(kind)} ${KIND_LABEL[kind]}${kind==='edel'?' <span class="d2-sub">· Stück zählen + Gesamtgewicht</span>':kind==='fk'?' <span class="d2-sub">· aus den Bestellungen, nicht inventieren</span>':' <span class="d2-sub">· Richtgrösse + Gesamtgewicht</span>'}</td></tr>` : '';
-    lastKind = kind;
+    const grp = kind === 'ausgleich' ? 'viel' : kind;   // Hackfleisch steht in der Gruppe Vielstück
+    const sep = grp !== lastKind ? `<tr class="inv-group"><td colspan="7">${kindIcon(grp)} ${KIND_LABEL[grp]}${grp==='edel'?' <span class="d2-sub">· Stück zählen + Gesamtgewicht</span>':grp==='fk'?' <span class="d2-sub">· aus den Bestellungen, nicht inventieren</span>':' <span class="d2-sub">· Richtgrösse + Gesamtgewicht</span>'}</td></tr>` : '';
+    lastKind = grp;
     if (isFk) {
       const n = ordersForAnimal(animalId).filter(o => o.status === ORDER_STATUS.ORDERED && customerById(o.customerId)).reduce((t,o)=>t+Number(o.fkWishCount||0),0);
       return sep + `<tr>
@@ -2079,20 +2100,20 @@ function renderInventar(){
     }
     const kg = Number(inv[cid]||0), edel = kind === 'edel';
     const n = pcsEff(animalId, cid);
-    const avg = (n > 0 && kg > 0) ? `<span class="mono" style="font-weight:700;">${fmtKg3(kg/n)}</span>` : '<span class="d2-sub">-</span>';
+    const avg = invAvgHtml(animalId, cid);
     const pieceCell = edel
-      ? `<input type="text" class="mono inv-num inv-calc" value="${n>0&&kg>0 ? (kg/n).toFixed(2) : ''}" placeholder="gerechnet" disabled title="Bei Edelstücken: wird aus kg ÷ Stück gerechnet">`
+      ? `<input type="text" class="mono inv-num inv-calc" data-calc="${cid}" value="${invCalcVal(animalId, cid)}" placeholder="gerechnet" disabled title="Bei Edelstücken: wird aus kg ÷ Stück gerechnet">`
       : `<input type="number" step="0.05" class="mono cutPiece inv-num" data-id="${cut.id}" value="${cut.pieceKg}">`;
     const pcsCell = edel
       ? `<input type="number" step="1" min="0" class="mono invPcs inv-num" data-cut="${cid}" value="${Number(pcsOf[cid])||''}" placeholder="Stk">`
-      : `<input type="text" class="mono inv-num inv-calc" value="${n>0 ? '≈ '+n : ''}" placeholder="gerechnet" disabled title="Bei Vielstücken: wird aus kg ÷ Richtgrösse gerechnet">`;
+      : `<input type="text" class="mono inv-num inv-calc" data-calc="${cid}" value="${invCalcVal(animalId, cid)}" placeholder="gerechnet" disabled title="Bei Vielstücken: wird aus kg ÷ Richtgrösse gerechnet">`;
     return sep + `<tr>
       <td><div class="inv-name">${kindIcon(kind)}<input type="text" class="cutName" data-id="${cut.id}" value="${escapeHtml(cut.name)}"></div></td>
       <td><select class="cutKind" data-id="${cut.id}">${['edel','viel','ausgleich'].map(k=>`<option value="${k}" ${kind===k?'selected':''}>${KIND_LABEL[k]}</option>`).join('')}</select></td>
       <td class="ta-c">${pieceCell}</td>
       <td class="ta-c">${pcsCell}</td>
       <td class="ta-c"><input type="number" step="0.1" min="0" class="mono invKg inv-num" data-cut="${cid}" value="${kg||''}" placeholder="kg"></td>
-      <td class="ta-r">${avg}</td>
+      <td class="ta-r" data-avg="${cid}">${avg}</td>
       <td class="ta-c"><button class="btn-icon removeCutFromAnimal" data-id="${cid}" title="Nur bei diesem Tier entfernen">✕</button></td>
     </tr>`;
   }).join('');
@@ -2149,9 +2170,9 @@ function renderInventar(){
     </div>
   `;
   document.querySelectorAll('.cutName').forEach(el=>el.addEventListener('input', e=>{ cutById(e.target.dataset.id).name = e.target.value; commitTyping(); }));
-  document.querySelectorAll('.cutPiece').forEach(el=>el.addEventListener('input', e=>{ cutById(e.target.dataset.id).pieceKg = Number(e.target.value); commitTyping(); }));
-  document.querySelectorAll('.invKg').forEach(el=>el.addEventListener('input', e=>{ if (e.target.value==='') delete inv[e.target.dataset.cut]; else inv[e.target.dataset.cut] = Number(e.target.value); commitTyping(); }));
-  document.querySelectorAll('.invPcs').forEach(el=>el.addEventListener('input', e=>{ if (e.target.value==='') delete pcsOf[e.target.dataset.cut]; else pcsOf[e.target.dataset.cut] = Math.max(0, Math.round(Number(e.target.value))); commitTyping(); }));
+  document.querySelectorAll('.cutPiece').forEach(el=>el.addEventListener('input', e=>{ cutById(e.target.dataset.id).pieceKg = Number(e.target.value); commitTyping(); refreshInvRow(animalId, e.target.dataset.id); }));
+  document.querySelectorAll('.invKg').forEach(el=>el.addEventListener('input', e=>{ if (e.target.value==='') delete inv[e.target.dataset.cut]; else inv[e.target.dataset.cut] = Number(e.target.value); commitTyping(); refreshInvRow(animalId, e.target.dataset.cut); }));
+  document.querySelectorAll('.invPcs').forEach(el=>el.addEventListener('input', e=>{ if (e.target.value==='') delete pcsOf[e.target.dataset.cut]; else pcsOf[e.target.dataset.cut] = Math.max(0, Math.round(Number(e.target.value))); commitTyping(); refreshInvRow(animalId, e.target.dataset.cut); }));
   document.querySelectorAll('.cutKind').forEach(el=>el.addEventListener('change', e=>{ cutById(e.target.dataset.id).kind = e.target.value; commit(); }));
   bindBlurCommit(['.cutName','.cutPiece','.invKg','.invPcs']);
   document.querySelectorAll('.removeCutFromAnimal').forEach(el=>el.addEventListener('click', e=>{
@@ -2216,7 +2237,7 @@ function invPcsRaw(aid, cid){ return Number(((state.invPcs||{})[aid]||{})[cid]||
 const countsPieces = cid => cutKind(cutById(cid)) === 'edel';
 function pcsEff(aid, cid){
   const kg = invKgOf(aid, cid), c = cutById(cid), p = Number(c && c.pieceKg || 0);
-  if (countsPieces(cid)) { const n = invPcsRaw(aid, cid); if (n > 0) return Math.round(n); }
+  if (countsPieces(cid)) { const n = invPcsRaw(aid, cid); return n > 0 ? Math.round(n) : 0; }
   return (kg > 0 && p > 0) ? Math.max(1, Math.round(kg / p)) : 0;
 }
 function avgKg(aid, cid){
@@ -2454,8 +2475,10 @@ function renderDispo(){
     }).join('');
     const foot = eCuts.map(c => { const sum = slots.reduce((t,s)=>t+((eAll[c]||{})[s]||0),0), n = pcsEff(aid,c); return `<td class="ta-c mono ${sum!==n?'d2-bad':''}">${sum}/${n}</td>`; }).join('');
     const weighed = slots.filter(s => numSet(d.edelKg[s])).length;
+    const missing = animalCutsList(aid).filter(c => cutKind(cutById(c))==='edel' && invKgOf(aid,c) > 0 && invPcsRaw(aid,c) <= 0).map(c => cutName(c));
     body = `<div class="panel">
       <div class="panel-head"><h2>Edelstücke · Kunde für Kunde</h2></div>
+      ${missing.length ? `<div class="warn" style="margin-bottom:10px;">Ohne Stückzahl im Inventar, darum nicht verteilt: ${missing.join(', ')}</div>` : ''}
       <div class="d2-legend"><span><i class="d2-lg-prop">3</i> Vorschlag</span><span><i class="d2-lg-fix">3</i> bestätigt / geändert</span><span><span class="d2-x d2-x-sm">✕</span> will nicht</span><span><span class="d2-star">★</span> letztes Mal leer ausgegangen</span><span>Klick auf Spaltenkopf = sortieren</span></div>
       <div class="scrollx"><table class="d2-table">
         <thead><tr>${th('name','Kunde')}${th('ord','Bestellt','kg','ta-r')}${head}${th('edelKg','Edel gewogen','kg, ohne FK','ta-c')}</tr></thead>
@@ -2550,7 +2573,7 @@ function renderDispo(){
     if (val === null) delete d[kind][c][s]; else d[kind][c][s] = val;
   };
   el.querySelectorAll('.d2Cell').forEach(inp => {
-    inp.addEventListener('focus', e => { e.target.dataset.orig = e.target.value; e.target.dataset.changed = ''; if (!pointerIsDown) setTimeout(() => { try { e.target.select(); } catch(_) {} }, 0); });
+    inp.addEventListener('focus', e => { e.target.dataset.orig = e.target.value; e.target.dataset.changed = ''; });
     inp.addEventListener('input', e => {
       const t = e.target; t.dataset.changed = '1';
       const v = t.value.trim().replace(',', '.');
@@ -2566,7 +2589,6 @@ function renderDispo(){
     });
   });
   el.querySelectorAll('.d2Kg').forEach(inp => {
-    inp.addEventListener('focus', e => { if (!pointerIsDown) setTimeout(() => { try { e.target.select(); } catch(_) {} }, 0); });
     inp.addEventListener('input', e => {
       const t = e.target, f = t.dataset.field, s = t.dataset.slot, v = t.value.trim().replace(',', '.');
       if (v === '' || !isFinite(Number(v))) delete d[f][s]; else d[f][s] = Math.max(0, Number(v));
