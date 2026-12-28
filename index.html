@@ -212,6 +212,7 @@
   .d2-x-sm{width:26px;height:22px;font-size:11px;border-radius:7px;}
   .d2-pref{position:absolute;top:1px;right:calc(50% - 36px);min-width:15px;height:15px;padding:0 3px;border-radius:8px;color:#fff;font-size:9px;font-weight:800;line-height:15px;text-align:center;}
   .d2-table .d2-name{white-space:nowrap;font-weight:600;}
+  .d2-table input.d2-end{width:100px;font-weight:700;}
   .d2-gap{color:#B5541A;font-weight:700;}
   .d2-surplus td{background:#F6F7F6;color:var(--sub);}
   .d2-sub{font-size:10.5px;color:var(--sub-2);font-weight:500;text-transform:none;letter-spacing:0;}
@@ -2135,7 +2136,7 @@ function renderInventar(){
       : `<input type="text" class="mono inv-num inv-calc" data-calc="${cid}" value="${invCalcVal(animalId, cid)}" placeholder="gerechnet" disabled title="Bei Vielstücken: wird aus kg ÷ Richtgrösse gerechnet">`;
     return sep + `<tr>
       <td><div class="inv-name">${kindIcon(kind)}<input type="text" class="cutName" data-id="${cut.id}" value="${escapeHtml(cut.name)}"></div></td>
-      <td><select class="cutKind" data-id="${cut.id}">${['edel','viel','ausgleich'].map(k=>`<option value="${k}" ${kind===k?'selected':''}>${KIND_LABEL[k]}</option>`).join('')}</select></td>
+      <td><select class="cutKind" data-id="${cut.id}">${['edel','viel'].map(k=>`<option value="${k}" ${(kind==='ausgleich'?'viel':kind)===k?'selected':''}>${KIND_LABEL[k]}</option>`).join('')}</select></td>
       <td class="ta-c">${pieceCell}</td>
       <td class="ta-c">${pcsCell}</td>
       <td class="ta-c"><input type="number" step="0.1" min="0" class="mono invKg inv-num" data-cut="${cid}" value="${kg||''}" placeholder="kg"></td>
@@ -2174,7 +2175,7 @@ function renderInventar(){
           <div class="inv-add-title">Neues Fleischteil erstellen</div>
           <div class="inv-add-row">
             <input type="text" id="newCutName" placeholder="Name, z.B. Rippli">
-            <select id="newCutKind" style="max-width:170px;">${['edel','viel','ausgleich'].map(k=>`<option value="${k}">${KIND_LABEL[k]}</option>`).join('')}</select>
+            <select id="newCutKind" style="max-width:170px;">${['edel','viel'].map(k=>`<option value="${k}">${KIND_LABEL[k]}</option>`).join('')}</select>
             <input type="number" step="0.05" id="newCutPiece" value="0.5" title="Richtgrösse kg/Stück" style="max-width:90px;text-align:center;">
             <button class="btn btn-navy" id="createCutBtn">+ Erstellen</button>
           </div>
@@ -2288,8 +2289,8 @@ function dispoSlots(aid){
 }
 function edelCuts(aid){ return animalCutsList(aid).filter(cid => cutKind(cutById(cid))==='edel' && pcsEff(aid, cid) > 0); }
 function vielCuts(aid){ return animalCutsList(aid).filter(cid => { const k = cutKind(cutById(cid)); return (k==='viel' || k==='ausgleich') && pcsEff(aid, cid) > 0; }); }
-function fillerCut(aid){ return vielCuts(aid).find(cid => cutKind(cutById(cid))==='ausgleich') || null; }
-function isSinkSlot(slot){ const cu = customerById(slotCust(slot)); return !!cu && /^rest$/i.test(String(cu.name||'').trim()); }
+function fillerCut(aid){ return null; } // Hackfleisch wird wie die anderen Vielstücke verteilt
+function isSinkSlot(slot){ const cu = customerById(slotCust(slot)); return !!cu && /^(rest|übrig|uebrig)$/i.test(String(cu.name||'').trim()); }
 
 // Ganze Stücke anteilig verteilen (Restgrössenverfahren). prioOf: höher = bekommt Rest-Stücke zuerst.
 function apportion(n, weights, prioOf){
@@ -2459,7 +2460,7 @@ function vielPlan(aid, slots){
   slots.forEach(s => target[s] = R > 0 ? rest[s] * Math.min(1, S/R) : 0);
   if (S > R + 0.01) {
     if (sinks.length) sinks.forEach(s => target[s] += (S-R)/sinks.length);
-    else { rows.push(SURPLUS); target[SURPLUS] = S - R; }
+    else slots.forEach(s => target[s] = R > 0 ? rest[s] * S/R : 0);
   }
   const pref = (s, c) => s === SURPLUS ? 1 : prefOf(s, c);
   const fixedCnt = {}; cuts.forEach(c => { fixedCnt[c] = {}; if (c === filler) return; const f = d.viel[c] || {}; slots.forEach(s => { if (numSet(f[s])) fixedCnt[c][s] = Number(f[s]); }); });
@@ -2492,7 +2493,7 @@ function slotCalcKg(slot, aid, plan){
   return kg;
 }
 // Ohne Endgewicht: Annahme, dass die Lücke mit Hackfleisch gefüllt wird
-function slotEstKg(slot, aid, plan){ return Math.max(slotCalcKg(slot, aid, plan), slotOrderedKg(slot, aid)); }
+function slotEstKg(slot, aid, plan){ return slotCalcKg(slot, aid, plan); }
 function slotEffKg(slot, aid, plan){ const e = d2(aid).endKg[slot]; return numSet(e) ? Number(e) : slotEstKg(slot, aid, plan); }
 function newEffKg(custId, aid){
   const o = orderFor(custId, aid); if (!o) return 0;
@@ -2513,6 +2514,7 @@ function renderDispo(){
   }
   const d = d2(aid);
   if (!ui.dispoStep) ui.dispoStep = 1;
+  if (ui.dispoStep > 2) ui.dispoStep = 2;
   const step = ui.dispoStep;
   const eCuts = edelCuts(aid);
   const plan = vielPlan(aid, slots0);
@@ -2553,8 +2555,8 @@ function renderDispo(){
   const isFixedViel = (c, s) => numSet(((d.viel[c])||{})[s]);
   const colDone = (c, kind) => slots.every(s => kind === 'edel' ? (!edelYes(s, c) || isFixedEdel(c, s)) : isFixedViel(c, s));
 
-  const stepState = n => n===1 ? d.edelDone : n===2 ? d.vielDone : slots.every(s => numSet(d.endKg[s]));
-  const stepBar = `<div class="d2-steps">${[[1,'Edelstücke'],[2,'Vielstücke'],[3,'Endwägung']].map(([n,l]) =>
+  const stepState = n => n===1 ? d.edelDone : slots.every(s => numSet(d.endKg[s]));
+  const stepBar = `<div class="d2-steps">${[[1,'Edelstücke'],[2,'Vielstücke & Endgewicht']].map(([n,l]) =>
     `<button class="d2-step ${step===n?'on':''} ${stepState(n)?'done':''} d2Step" data-step="${n}"><span class="d2-step-n">${stepState(n)?'✓':n}</span>${l}</button>`).join('<span class="d2-step-line"></span>')}</div>`;
   let body = '';
 
@@ -2589,67 +2591,39 @@ function renderDispo(){
       </div></div>`;
   }
 
-  if (step === 2) {
-    if (!d.edelDone) body = `<div class="panel"><div class="empty">Zuerst die Edelstücke verteilen, wägen und mit "Cut" abschliessen.</div></div>`;
+  if (step >= 2) {
+    if (!d.edelDone) body = `<div class="panel"><div class="empty">Zuerst die Edelstücke verteilen und mit "Cut" abschliessen.</div></div>`;
     else {
-      const head = plan.normal.map(c => th('v:'+c, cutName(c), `${pcsEff(aid,c)} Stk · Ø ${fmtKg3(avgKg(aid,c))}`, 'ta-c ' + (colDone(c,'viel') ? 'd2-coldone' : ''))).join('');
+      const head = plan.normal.map(c => th('v:'+c, cutName(c), `≈ ${pcsEff(aid,c)} Stk · Ø ${fmtKg3(avgKg(aid,c))}`, 'ta-c ' + (colDone(c,'viel') ? 'd2-coldone' : ''))).join('');
+      let tOrd = 0, tEnd = 0;
       const rows = slots.map(s => {
-        const cells = plan.normal.map(c => {
-          return `<td class="ta-c d2-td">${cell('viel', c, s, plan.counts[c][s]||0, isFixedViel(c, s))}</td>`;
-        }).join('');
-        const calc = slotCalcKg(s, aid, plan);
-        return `<tr><td class="d2-name">${escapeHtml(slotLabel(s, aid))}${isSinkSlot(s)?' <span class="d2-sub">(Überschuss)</span>':''}</td>
-          <td class="mono ta-r">${fmt(slotOrderedKg(s,aid))}</td><td class="mono ta-r">${fmt(edelKgOf(s,aid,plan.cache))}</td><td class="mono ta-r">${fmt(fkKgOf(s,aid))}</td>
-          ${cells}<td class="mono ta-r">${fmt(calc)}</td><td class="mono ta-r d2-gap">${plan.gap[s] > 0.05 ? fmt(plan.gap[s]) : '-'}</td></tr>`;
-      }).join('');
-      const surplusRow = plan.hasSurplus ? `<tr class="d2-surplus"><td class="d2-name">Übrig</td><td colspan="3" class="d2-sub">bleibt, wenn alle bekommen haben</td>${plan.normal.map(c => `<td class="ta-c mono">${(plan.counts[c][SURPLUS]||0) || '-'}</td>`).join('')}<td colspan="2"></td></tr>` : '';
-      const foot = plan.normal.map(c => { const sum = slots.reduce((t,s)=>t+(plan.counts[c][s]||0),0) + (plan.counts[c][SURPLUS]||0), n = pcsEff(aid,c); return `<td class="ta-c mono ${sum!==n?'d2-bad':''}">${sum}/${n}</td>`; }).join('');
-      const gapSum = slots.reduce((t,s)=>t+plan.gap[s],0);
-      const fname = plan.filler ? escapeHtml(cutById(plan.filler).name) : 'Hackfleisch';
-      body = `<div class="panel">
-        <div class="panel-head"><h2>Vielstücke · Anzahl Stück</h2></div>
-        <div class="d2-legend"><span>Verteilt nach Restbedarf, Vorlieben der Kunden sind eingerechnet</span><span>Lücke = wird beim Wägen mit ${fname} aufgefüllt</span></div>
-        <div class="scrollx"><table class="d2-table">
-          <thead><tr>${th('name','Kunde')}${th('ord','Bestellt','kg','ta-r')}${th('edelKg','Edel','kg','ta-r')}${th('fk','FK','kg','ta-r')}${head}${th('calc','Total','kg ohne Hack','ta-r')}${th('gap','Lücke '+fname,'kg','ta-r')}</tr></thead>
-          <tbody>${rows}${surplusRow}</tbody>
-          <tfoot><tr><td>Verteilt</td><td colspan="3"></td>${foot}<td></td><td class="mono ta-r ${gapSum > plan.hackKg + 0.05 ? 'd2-bad' : ''}" title="Lücken total / ${fname} vorhanden">${fmt(gapSum)} / ${fmt(plan.hackKg)}</td></tr></tfoot>
-        </table></div>
-        ${gapSum > plan.hackKg + 0.05 ? `<div class="warn" style="margin-top:10px;">Es hat zu wenig ${fname}, um alle Lücken zu füllen (${fmt(gapSum)} kg nötig, ${fmt(plan.hackKg)} kg da).</div>` : ''}
-        <div class="d2-actions">
-          <button class="btn btn-ghost btn-sm" id="d2ResetViel">↺ Vorschläge neu</button>
-          ${d.vielDone ? `<button class="btn btn-ghost btn-sm" id="d2VielOpen">Wieder öffnen</button><button class="btn btn-navy" id="d2GoEnd">Weiter zur Endwägung ›</button>`
-            : `<button class="btn btn-navy" id="d2VielDone">✓ Vielstücke abschliessen</button>`}
-        </div></div>`;
-    }
-  }
-
-  if (step === 3) {
-    if (!d.vielDone) body = `<div class="panel"><div class="empty">Zuerst die Vielstücke verteilen und abschliessen.</div></div>`;
-    else {
-      let tOrd = 0, tEnd = 0, tFk = 0;
-      const rows = slots.map(s => {
-        const ord = slotOrderedKg(s, aid), e = d.endKg[s], fkFixed = numSet(d.fk[s]);
-        tOrd += ord; tFk += fkSlotCount(s, aid); if (numSet(e)) tEnd += Number(e);
+        const ord = slotOrderedKg(s, aid), e = d.endKg[s];
+        tOrd += ord; if (numSet(e)) tEnd += Number(e);
+        const cells = plan.normal.map(c => `<td class="ta-c d2-td">${cell('viel', c, s, plan.counts[c][s]||0, isFixedViel(c, s))}</td>`).join('');
         let dev = '<span class="d2-sub">-</span>';
         if (numSet(e) && ord > 0) {
           const pct = (Number(e)-ord)/ord*100;
           const chip = Math.abs(pct) <= 5 ? 'chip-green' : (Math.abs(pct) <= 10 ? 'chip-orange' : 'chip-red');
-          dev = `<span class="chip ${chip}">${pct>=0?'+':''}${pct.toFixed(1)}%</span> <span class="mono d2-sub">${Number(e)-ord>=0?'+':''}${fmt(Number(e)-ord)} kg</span>`;
+          dev = `<span class="chip ${chip}">${pct>=0?'+':''}${pct.toFixed(1)}%</span>`;
         }
-        return `<tr><td class="d2-name">${escapeHtml(slotLabel(s, aid))}</td><td class="mono ta-r">${fmt(ord)}</td>
-          <td class="ta-c d2-td">${cell('fk', 'fk', s, fkSlotCount(s, aid), fkFixed)}</td>
-          <td class="ta-c"><input type="text" inputmode="decimal" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" name="d2k" class="mono d2Kg ${numSet(e)?'d2-fixed':''}" data-field="endKg" data-slot="${s}" value="${numSet(e)?e:''}" placeholder="kg"></td>
+        return `<tr><td class="d2-name">${escapeHtml(slotLabel(s, aid))}</td>
+          <td class="mono ta-r">${fmt(ord)}</td><td class="mono ta-r">${fmt(edelKgOf(s,aid,plan.cache))}</td>
+          <td class="ta-c d2-td">${cell('fk', 'fk', s, fkSlotCount(s, aid), numSet(d.fk[s]))}</td>
+          ${cells}
+          <td class="ta-c"><input type="text" inputmode="decimal" autocomplete="off" name="d2k" class="mono d2Kg d2-end ${numSet(e)?'d2-fixed':''}" data-field="endKg" data-slot="${s}" value="${numSet(e)?e:''}" placeholder="kg"></td>
           <td class="ta-r">${dev}</td></tr>`;
       }).join('');
       const weighed = slots.filter(s => numSet(d.endKg[s])).length;
       body = `<div class="panel">
-        <div class="panel-head"><h2>Endwägung</h2></div>
-        <div class="d2-legend"><span>Fleischkäse bestätigen oder ändern, Paket mit Hack auffüllen, Endgewicht eintragen. Das Endgewicht geht direkt in die Zahlung.</span></div>
+        <div class="panel-head"><h2>Vielstücke & Endgewicht</h2></div>
+        <div class="d2-legend"><span>Stückzahlen sind Richtwerte (nach Restbedarf, Vorlieben eingerechnet)</span><span>Paket auf der Waage fertig machen, dann Endgewicht (IST) eintragen - geht direkt in die Zahlung</span></div>
         <div class="scrollx"><table class="d2-table">
-          <thead><tr>${th('name','Kunde')}${th('ord','Bestellt','kg','ta-r')}${th('fk','Fleischkäse','Stk à '+fmtKg3(Number((fkCutObj()||{}).pieceKg||FK_KG)),'ta-c')}${th('end','Endgewicht','kg','ta-c')}${th('dev','Abweichung','','ta-r')}</tr></thead>
+          <thead><tr>${th('name','Kunde')}${th('ord','Bestellt','kg','ta-r')}${th('edelKg','Edel','kg','ta-r')}${th('fk','Fleischkäse','Stk','ta-c')}${head}${th('end','Endgewicht','IST kg','ta-c')}${th('dev','Abw.','','ta-r')}</tr></thead>
           <tbody>${rows}</tbody>
-          <tfoot><tr><td>Total</td><td class="mono ta-r">${fmt(tOrd)}</td><td class="mono ta-c">${tFk}</td><td class="mono ta-c">${weighed ? fmt(tEnd) : '-'}</td><td class="ta-r d2-sub">${weighed}/${slots.length} gewogen</td></tr></tfoot>
-        </table></div></div>`;
+          <tfoot><tr><td>Total</td><td class="mono ta-r">${fmt(tOrd)}</td><td colspan="${2 + plan.normal.length}"></td><td class="mono ta-c">${weighed ? fmt(tEnd) : '-'}</td><td class="ta-r d2-sub">${weighed}/${slots.length} gewogen</td></tr></tfoot>
+        </table></div>
+        <div class="d2-actions"><button class="btn btn-ghost btn-sm" id="d2ResetViel">↺ Vorschläge neu</button></div>
+      </div>`;
     }
   }
 
@@ -2713,7 +2687,7 @@ function renderDispo(){
   });
   on('d2EdelOpen', () => { d.edelDone = false; commit(); });
   on('d2GoViel', () => { ui.dispoStep = 2; render(); });
-  on('d2ResetViel', () => { if (!confirm('Alle Bestätigungen und Änderungen bei den Vielstücken löschen und neu vorschlagen?')) return; d.viel = {}; d.vielDone = false; commit(); });
+  on('d2ResetViel', () => { if (!confirm('Alle Bestätigungen und Änderungen bei den Vielstücken löschen und neu vorschlagen? Endgewichte bleiben.')) return; d.viel = {}; d.vielDone = false; commit(); });
   on('d2VielDone', () => {
     plan.normal.forEach(c => { d.viel[c] = {}; slots.forEach(s => d.viel[c][s] = plan.counts[c][s]||0); });
     d.vielDone = true; ui.dispoStep = 3; commit();
