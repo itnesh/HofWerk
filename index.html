@@ -2733,7 +2733,7 @@ function renderDispo(){
   });
   on('d2EdelOpen', () => { d.edelDone = false; commit(); });
   on('d2GoViel', () => { ui.dispoStep = 2; render(); });
-  on('d2ResetViel', () => { if (!confirm('Alle Bestätigungen und Änderungen bei den Vielstücken löschen und neu vorschlagen? Endgewichte bleiben.')) return; d.viel = {}; d.fk = {}; d.vielDone = false; commit(); });
+  on('d2ResetViel', () => { if (!confirm('Alle Bestätigungen und Änderungen bei den Vielstücken UND alle Endgewichte löschen und neu vorschlagen?')) return; d.viel = {}; d.fk = {}; d.endKg = {}; d.vielDone = false; commit(); });
   on('d2VielDone', () => {
     plan.normal.forEach(c => { d.viel[c] = {}; slots.forEach(s => d.viel[c][s] = plan.counts[c][s]||0); });
     d.vielDone = true; ui.dispoStep = 3; commit();
