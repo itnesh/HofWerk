@@ -2562,7 +2562,7 @@ function renderDispo(){
     const head = eCuts.map(c => th('e:'+c, cutName(c), `${pcsEff(aid,c)} Stk · Ø ${fmtKg3(avgKg(aid,c))}`, 'ta-c ' + (colDone(c,'edel') ? 'd2-coldone' : ''))).join('');
     const rows = slots.map(s => {
       const cells = eCuts.map(c => {
-        if (!edelYes(s, c) && !isFixedEdel(c, s)) return `<td class="ta-c">${noCell}</td>`;
+        if (!edelYes(s, c) && !((eAll[c]||{})[s] > 0)) return `<td class="ta-c">${noCell}</td>`;
         const star = edelYes(s, c) && missScore(slotCust(s), c, aid) > 0 ? '<span class="d2-star" title="Ging letztes Mal leer aus - hat Vorrang">★</span>' : '';
         return `<td class="ta-c d2-td">${star}${cell('edel', c, s, (eAll[c]||{})[s]||0, isFixedEdel(c, s))}</td>`;
       }).join('');
@@ -2595,9 +2595,7 @@ function renderDispo(){
       const head = plan.normal.map(c => th('v:'+c, cutName(c), `${pcsEff(aid,c)} Stk · Ø ${fmtKg3(avgKg(aid,c))}`, 'ta-c ' + (colDone(c,'viel') ? 'd2-coldone' : ''))).join('');
       const rows = slots.map(s => {
         const cells = plan.normal.map(c => {
-          const p = prefOf(s, c); const lvl = PREF_LEVELS.reduce((a,b)=> Math.abs(b.v-p)<Math.abs(a.v-p) ? b : a);
-          const dot = Math.abs(p-1) > 0.01 ? `<span class="d2-pref" style="background:${lvl.color};" title="Vorliebe ${lvl.label}">${lvl.label}</span>` : '';
-          return `<td class="ta-c d2-td">${cell('viel', c, s, plan.counts[c][s]||0, isFixedViel(c, s))}${dot}</td>`;
+          return `<td class="ta-c d2-td">${cell('viel', c, s, plan.counts[c][s]||0, isFixedViel(c, s))}</td>`;
         }).join('');
         const calc = slotCalcKg(s, aid, plan);
         return `<tr><td class="d2-name">${escapeHtml(slotLabel(s, aid))}${isSinkSlot(s)?' <span class="d2-sub">(Überschuss)</span>':''}</td>
@@ -2610,7 +2608,7 @@ function renderDispo(){
       const fname = plan.filler ? escapeHtml(cutById(plan.filler).name) : 'Hackfleisch';
       body = `<div class="panel">
         <div class="panel-head"><h2>Vielstücke · Anzahl Stück</h2></div>
-        <div class="d2-legend"><span>Verteilt nach Restbedarf und Vorliebe (Punkt = Vorliebe ≠ neutral)</span><span>Lücke = wird beim Wägen mit ${fname} aufgefüllt</span></div>
+        <div class="d2-legend"><span>Verteilt nach Restbedarf, Vorlieben der Kunden sind eingerechnet</span><span>Lücke = wird beim Wägen mit ${fname} aufgefüllt</span></div>
         <div class="scrollx"><table class="d2-table">
           <thead><tr>${th('name','Kunde')}${th('ord','Bestellt','kg','ta-r')}${th('edelKg','Edel','kg','ta-r')}${th('fk','FK','kg','ta-r')}${head}${th('calc','Total','kg ohne Hack','ta-r')}${th('gap','Lücke '+fname,'kg','ta-r')}</tr></thead>
           <tbody>${rows}${surplusRow}</tbody>
