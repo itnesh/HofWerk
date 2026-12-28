@@ -168,6 +168,15 @@
   .inv-name input{min-width:120px !important;}
   select.cutKind{min-width:150px;}
   .inv-num{width:92px !important;text-align:center;}
+  .inv-calc{background:#F1F3F2 !important;color:#8A938E !important;font-style:italic;box-shadow:none !important;border-color:transparent !important;cursor:not-allowed;}
+  .inv-total td{font-weight:800;border-top:2px solid #E3E8E5 !important;padding-top:12px !important;}
+  .inv-add{display:grid;grid-template-columns:1fr 1.6fr;gap:12px;margin-top:16px;}
+  .inv-add-box{background:#F7F8F7;border-radius:14px;padding:12px 14px;}
+  .inv-add-title{font-size:12px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px;}
+  .inv-add-row{display:flex;gap:8px;align-items:center;}
+  .inv-add-row input[type=text],.inv-add-row select{flex:1;min-width:0;}
+  .inv-add-row .btn{white-space:nowrap;}
+  @media (max-width:900px){.inv-add{grid-template-columns:1fr;}}
   tr.inv-group td{padding-top:16px !important;font-weight:700;font-size:13px;border-bottom:none !important;}
   .d2-steps{display:flex;align-items:center;gap:0;margin:0 0 14px;flex-wrap:wrap;}
   .d2-step{display:inline-flex;align-items:center;gap:8px;border:0;background:#fff;box-shadow:var(--shadow-sm);border-radius:999px;padding:8px 16px 8px 8px;font-weight:700;font-size:14px;color:var(--sub);cursor:pointer;}
@@ -1531,7 +1540,11 @@ function renderModal(){
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.modal) closeModal(); });
 // Zahlenfelder: beim Hineinklicken/Tabben den ganzen Inhalt markieren, damit man direkt überschreiben kann
-document.addEventListener('focusin', e => { const t = e.target; if (t && t.tagName === 'INPUT' && (t.type === 'number' || t.inputMode === 'decimal' || t.inputMode === 'numeric')) setTimeout(() => { if (document.activeElement === t) { try { t.select(); } catch(_) {} } }, 0); });
+// Nur beim Hineinspringen per Tastatur (Tab) - mit der Maus bleibt normales Markieren möglich
+document.addEventListener('focusin', e => { const t = e.target; if (pointerIsDown) return; if (t && t.tagName === 'INPUT' && (t.type === 'number' || t.inputMode === 'decimal' || t.inputMode === 'numeric')) setTimeout(() => { if (document.activeElement === t) { try { t.select(); } catch(_) {} } }, 0); });
+// Markierten Text nie per Ziehen in ein anderes Feld verschieben
+document.addEventListener('dragstart', e => { const t = e.target; if (t && (t.nodeType === 3 || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) e.preventDefault(); }, true);
+document.addEventListener('drop', e => { const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) e.preventDefault(); }, true);
 
 // Such- und Filterleiste. fields: [{type:'search'|'select', key, placeholder, options:[{v,l}]}]
 function listToolbar(fields, plusId){
@@ -2050,7 +2063,7 @@ function renderInventar(){
     const cut = cutById(cid);
     if (!cut) return "";
     const kind = cutKind(cut), isFk = kind === 'fk';
-    const sep = kind !== lastKind ? `<tr class="inv-group"><td colspan="7">${kindIcon(kind)} ${KIND_LABEL[kind]}${kind==='edel'?' <span class="d2-sub">· am besten Stück zählen</span>':kind==='fk'?' <span class="d2-sub">· aus den Bestellungen, nicht inventieren</span>':' <span class="d2-sub">· am besten gewogen erfassen</span>'}</td></tr>` : '';
+    const sep = kind !== lastKind ? `<tr class="inv-group"><td colspan="7">${kindIcon(kind)} ${KIND_LABEL[kind]}${kind==='edel'?' <span class="d2-sub">· Stück zählen + Gesamtgewicht</span>':kind==='fk'?' <span class="d2-sub">· aus den Bestellungen, nicht inventieren</span>':' <span class="d2-sub">· Richtgrösse + Gesamtgewicht</span>'}</td></tr>` : '';
     lastKind = kind;
     if (isFk) {
       const n = ordersForAnimal(animalId).filter(o => o.status === ORDER_STATUS.ORDERED && customerById(o.customerId)).reduce((t,o)=>t+Number(o.fkWishCount||0),0);
@@ -2063,14 +2076,20 @@ function renderInventar(){
         <td class="ta-r mono">${fmtKg3(Number(cut.pieceKg||FK_KG))}</td>
         <td></td></tr>`;
     }
-    const pcs = Number(pcsOf[cid]||0), kg = Number(inv[cid]||0);
-    const estPcs = (!pcs && kg > 0 && Number(cut.pieceKg) > 0) ? Math.max(1, Math.round(kg/Number(cut.pieceKg))) : 0;
-    const avg = pcs > 0 && kg > 0 ? `<span class="mono">${fmtKg3(kg/pcs)}</span>` : (kg > 0 ? `<span class="mono d2-sub">≈ ${fmtKg3(Number(cut.pieceKg||0))}</span>` : '<span class="d2-sub">-</span>');
+    const kg = Number(inv[cid]||0), edel = kind === 'edel';
+    const n = pcsEff(animalId, cid);
+    const avg = (n > 0 && kg > 0) ? `<span class="mono" style="font-weight:700;">${fmtKg3(kg/n)}</span>` : '<span class="d2-sub">-</span>';
+    const pieceCell = edel
+      ? `<input type="text" class="mono inv-num inv-calc" value="${n>0&&kg>0 ? (kg/n).toFixed(2) : ''}" placeholder="gerechnet" disabled title="Bei Edelstücken: wird aus kg ÷ Stück gerechnet">`
+      : `<input type="number" step="0.05" class="mono cutPiece inv-num" data-id="${cut.id}" value="${cut.pieceKg}">`;
+    const pcsCell = edel
+      ? `<input type="number" step="1" min="0" class="mono invPcs inv-num" data-cut="${cid}" value="${Number(pcsOf[cid])||''}" placeholder="Stk">`
+      : `<input type="text" class="mono inv-num inv-calc" value="${n>0 ? '≈ '+n : ''}" placeholder="gerechnet" disabled title="Bei Vielstücken: wird aus kg ÷ Richtgrösse gerechnet">`;
     return sep + `<tr>
       <td><div class="inv-name">${kindIcon(kind)}<input type="text" class="cutName" data-id="${cut.id}" value="${escapeHtml(cut.name)}"></div></td>
       <td><select class="cutKind" data-id="${cut.id}">${['edel','viel','ausgleich'].map(k=>`<option value="${k}" ${kind===k?'selected':''}>${KIND_LABEL[k]}</option>`).join('')}</select></td>
-      <td class="ta-c"><input type="number" step="0.05" class="mono cutPiece inv-num" data-id="${cut.id}" value="${cut.pieceKg}"></td>
-      <td class="ta-c"><input type="number" step="1" min="0" class="mono invPcs inv-num" data-cut="${cid}" value="${pcs||''}" placeholder="${estPcs ? '≈ '+estPcs : 'Stk'}"></td>
+      <td class="ta-c">${pieceCell}</td>
+      <td class="ta-c">${pcsCell}</td>
       <td class="ta-c"><input type="number" step="0.1" min="0" class="mono invKg inv-num" data-cut="${cid}" value="${kg||''}" placeholder="kg"></td>
       <td class="ta-r">${avg}</td>
       <td class="ta-c"><button class="btn-icon removeCutFromAnimal" data-id="${cid}" title="Nur bei diesem Tier entfernen">✕</button></td>
@@ -2087,22 +2106,31 @@ function renderInventar(){
   document.getElementById('tabContent').innerHTML = `
     <div class="panel">
       <h2>Inventar - ${escapeHtml(animal?animal.name:'')}</h2>
-      <p class="foot-note" style="margin-top:-6px;">Pro Fleischteil <b>Gewogen kg</b> plus entweder <b>Stück</b> oder <b>Richtgrösse</b> erfassen, der Rest wird gerechnet. Die Stufe gilt für alle Tiere.</p>
+      <p class="foot-note" style="margin-top:-6px;">Edelstücke: <b>Stück</b> + <b>Gewogen kg</b>. Vielstücke: <b>Richtgrösse</b> + <b>Gewogen kg</b>. Graue Felder rechnet die App, massgebend ist <b>Ø kg/Stk</b>. Die Stufe gilt für alle Tiere.</p>
       <div class="scrollx">
       <table>
         <thead><tr><th>Fleischteil</th><th>Stufe</th><th class="ta-c">Richtgrösse<div class="d2-sub">kg/Stk</div></th><th class="ta-c">Stück</th><th class="ta-c">Gewogen<div class="d2-sub">kg</div></th><th class="ta-r">Ø kg/Stk</th><th></th></tr></thead>
         <tbody>${rows || '<tr><td colspan="7" class="empty">Keine Fleischteile für dieses Tier hinterlegt.</td></tr>'}</tbody>
-        <tfoot><tr><td colspan="4" style="font-weight:700;">Total</td><td class="mono ta-c" style="font-weight:700;">${fmt(total)} kg</td><td colspan="2"></td></tr></tfoot>
+        <tfoot><tr class="inv-total"><td colspan="4">Total gewogen</td><td class="mono ta-c">${fmt(total)} kg</td><td colspan="2"></td></tr></tfoot>
       </table>
       </div>
-      <div class="row" style="margin-top:10px;">
-        <div><label>Vorhandenes Fleischteil hinzufügen</label><select id="addCutToAnimal">${notInAnimal.map(c=>`<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('') || '<option>Alle bereits hinzugefügt</option>'}</select></div>
-        <div><button class="btn btn-navy" id="addCutToAnimalBtn" ${notInAnimal.length===0?'disabled':''}>+ Hinzufügen</button></div>
-      </div>
-      <div class="row" style="margin-top:4px;">
-        <div><label>Neues Fleischteil erstellen &amp; hinzufügen</label><input type="text" id="newCutName" placeholder="z.B. Rippli"></div>
-        <div><label>Richtgrösse kg/Stück</label><input type="number" step="0.05" id="newCutPiece" value="0.5" style="max-width:100px;"></div>
-        <div><button class="btn btn-navy" id="createCutBtn">+ Erstellen</button></div>
+      <div class="inv-add">
+        <div class="inv-add-box">
+          <div class="inv-add-title">Fleischteil zu diesem Tier hinzufügen</div>
+          ${notInAnimal.length ? `<div class="inv-add-row">
+            <select id="addCutToAnimal">${notInAnimal.map(c=>`<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('')}</select>
+            <button class="btn btn-navy" id="addCutToAnimalBtn">+ Hinzufügen</button>
+          </div>` : `<div class="d2-sub" style="padding:10px 0;font-size:13px;">Alle Fleischteile aus dem Katalog sind schon dabei.</div>`}
+        </div>
+        <div class="inv-add-box">
+          <div class="inv-add-title">Neues Fleischteil erstellen</div>
+          <div class="inv-add-row">
+            <input type="text" id="newCutName" placeholder="Name, z.B. Rippli">
+            <select id="newCutKind" style="max-width:170px;">${['edel','viel','ausgleich'].map(k=>`<option value="${k}">${KIND_LABEL[k]}</option>`).join('')}</select>
+            <input type="number" step="0.05" id="newCutPiece" value="0.5" title="Richtgrösse kg/Stück" style="max-width:90px;text-align:center;">
+            <button class="btn btn-navy" id="createCutBtn">+ Erstellen</button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -2143,7 +2171,7 @@ function renderInventar(){
     const piece = Number(document.getElementById('newCutPiece').value) || 0.5;
     if (!name) return;
     const id = nextId();
-    state.cuts.push({id, name, pieceKg: piece});
+    state.cuts.push({id, name, pieceKg: piece, kind: (document.getElementById('newCutKind')||{}).value || 'edel'});
     state.animalCuts[animalId].push(id);
     commit();
   });
@@ -2182,18 +2210,20 @@ function cutKind(cut){
 function invKgOf(aid, cid){ return Number((state.inventory[aid]||{})[cid]||0); }
 function invPcsRaw(aid, cid){ return Number(((state.invPcs||{})[aid]||{})[cid]||0); }
 // Stückzahl: erfasst, sonst aus kg / Richtgrösse geschätzt
+// Edelstücke: Stück gezählt + kg gewogen -> Ø = kg / Stück.
+// Viel-/Ausgleichsstücke: Richtgrösse + kg gewogen -> Stück = kg / Richtgrösse (gerundet), Ø = kg / Stück.
+const countsPieces = cid => cutKind(cutById(cid)) === 'edel';
 function pcsEff(aid, cid){
-  const n = invPcsRaw(aid, cid); if (n > 0) return Math.round(n);
   const kg = invKgOf(aid, cid), c = cutById(cid), p = Number(c && c.pieceKg || 0);
+  if (countsPieces(cid)) { const n = invPcsRaw(aid, cid); if (n > 0) return Math.round(n); }
   return (kg > 0 && p > 0) ? Math.max(1, Math.round(kg / p)) : 0;
 }
-// Durchschnittsgewicht: gewogen / gezählt, sonst Richtgrösse
 function avgKg(aid, cid){
-  const n = invPcsRaw(aid, cid), kg = invKgOf(aid, cid);
+  const kg = invKgOf(aid, cid), n = pcsEff(aid, cid);
   if (n > 0 && kg > 0) return kg / n;
   const c = cutById(cid); return Number(c && c.pieceKg || 0.3);
 }
-function usesNewDispo(aid){ const p = (state.invPcs||{})[aid]; return !!p && Object.values(p).some(v => Number(v) > 0); }
+function usesNewDispo(aid){ const p = (state.invPcs||{})[aid] || {}; return animalCutsList(aid).some(cid => cutKind(cutById(cid)) !== 'fk' && (Number(p[cid]) > 0 || invKgOf(aid, cid) > 0)); }
 function prefOf(slot, cid){ const cu = customerById(slotCust(slot)); const v = cu && cu.prefs && cu.prefs[cid]; return v === undefined ? 1 : Number(v); }
 function edelYes(slot, cid){ return prefOf(slot, cid) > 0.5 + 1e-6; } // 0.5 = Nein, alles andere = Ja
 function d2(aid){
@@ -2519,7 +2549,7 @@ function renderDispo(){
     if (val === null) delete d[kind][c][s]; else d[kind][c][s] = val;
   };
   el.querySelectorAll('.d2Cell').forEach(inp => {
-    inp.addEventListener('focus', e => { e.target.dataset.orig = e.target.value; e.target.dataset.changed = ''; setTimeout(() => { try { e.target.select(); } catch(_) {} }, 0); });
+    inp.addEventListener('focus', e => { e.target.dataset.orig = e.target.value; e.target.dataset.changed = ''; if (!pointerIsDown) setTimeout(() => { try { e.target.select(); } catch(_) {} }, 0); });
     inp.addEventListener('input', e => {
       const t = e.target; t.dataset.changed = '1';
       const v = t.value.trim().replace(',', '.');
@@ -2535,7 +2565,7 @@ function renderDispo(){
     });
   });
   el.querySelectorAll('.d2Kg').forEach(inp => {
-    inp.addEventListener('focus', e => setTimeout(() => { try { e.target.select(); } catch(_) {} }, 0));
+    inp.addEventListener('focus', e => { if (!pointerIsDown) setTimeout(() => { try { e.target.select(); } catch(_) {} }, 0); });
     inp.addEventListener('input', e => {
       const t = e.target, f = t.dataset.field, s = t.dataset.slot, v = t.value.trim().replace(',', '.');
       if (v === '' || !isFinite(Number(v))) delete d[f][s]; else d[f][s] = Math.max(0, Number(v));
