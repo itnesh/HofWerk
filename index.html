@@ -2354,6 +2354,32 @@ function edelAll(aid, slots){
       out[c][best]++; got[best] += avg;
     }
   });
+  // Mischen für mehr Abwechslung: Tausch von je einem Stück zwischen zwei Kunden, wenn danach jemand eine
+  // zusätzliche Sorte (mit Ja) hat, niemand eine Sorte ganz verliert und sich die kg pro Kunde kaum ändern.
+  const fixedCell = (c, s) => numSet(((d.edel[c])||{})[s]);
+  const tol = 0.35; // max. kg-Verschiebung pro Tausch
+  for (let round = 0; round < 200; round++) {
+    let did = false;
+    outer:
+    for (const s1 of slots) for (const s2 of slots) {
+      if (s1 === s2) continue;
+      for (const c1 of cuts) {
+        // s2 hat c1 noch nicht, möchte es aber; s1 hat mindestens 2 davon
+        if (out[c1][s2] !== 0 || out[c1][s1] < 2 || !edelYes(s2, c1) || fixedCell(c1, s1) || fixedCell(c1, s2)) continue;
+        for (const c2 of cuts) {
+          if (c2 === c1) continue;
+          // Gegenzug: s2 gibt ein Stück c2 ab (behält aber mind. 1), s1 möchte c2
+          if (out[c2][s2] < 2 || !edelYes(s1, c2) || fixedCell(c2, s1) || fixedCell(c2, s2)) continue;
+          const dKg = avgKg(aid, c1) - avgKg(aid, c2);
+          if (Math.abs(dKg) > tol) continue;
+          out[c1][s1]--; out[c1][s2]++; out[c2][s2]--; out[c2][s1]++;
+          got[s1] -= dKg; got[s2] += dKg;
+          did = true; break outer;
+        }
+      }
+    }
+    if (!did) break;
+  }
   return out;
 }
 function edelCounts(aid, cid, slots){ return (edelAll(aid, slots)[cid]) || {}; }
