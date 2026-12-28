@@ -2679,6 +2679,22 @@ function renderDispo(){
     const a = el.querySelector('[data-endtot]'), b = el.querySelector('[data-endcnt]');
     if (a) a.textContent = cnt ? fmt(tot) : '-'; if (b) b.textContent = cnt + '/' + slots0.length + ' gewogen';
   };
+  // Tab = nach unten (Fleisch für Fleisch), am Spaltenende oben in der nächsten Spalte weiter; Shift+Tab rückwärts
+  el.addEventListener('keydown', e => {
+    if (e.key !== 'Tab') return;
+    const t = e.target; if (!t.matches || !t.matches('.d2Cell, .d2Kg')) return;
+    const keyOf = x => x.classList.contains('d2Cell') ? x.dataset.kind + ':' + x.dataset.cut : 'kg:' + x.dataset.field;
+    const all = [...el.querySelectorAll('.d2Cell, .d2Kg')];
+    const left = {}; all.forEach(x => { const k = keyOf(x), l = x.getBoundingClientRect().left; if (left[k] === undefined || l < left[k]) left[k] = l; });
+    const cols = Object.keys(left).sort((a,b) => left[a] - left[b]);
+    const order = []; cols.forEach(k => all.filter(x => keyOf(x) === k).forEach(x => order.push(x)));
+    const i = order.indexOf(t); if (i < 0) return;
+    const next = order[i + (e.shiftKey ? -1 : 1)];
+    if (!next) return;   // ganz am Ende: normales Tab
+    e.preventDefault();
+    next.focus();
+    try { next.select(); } catch(_) {}
+  });
   el.querySelectorAll('.d2Cell').forEach(inp => {
     inp.addEventListener('focus', e => { e.target.dataset.orig = e.target.value; e.target.dataset.changed = ''; });
     inp.addEventListener('input', e => {
