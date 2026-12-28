@@ -929,6 +929,16 @@ function migrateState(){
   if (!state.settings) state.settings = {};
   if (!state.tourStart) state.tourStart = {};
   if (Array.isArray(state.customers)) pruneTags();
+  // Schlüssel mit in Firebase verbotenen Zeichen (z.B. "Kunde#2") umbenennen - sonst schlägt jedes Speichern fehl
+  (function fixKeys(o){
+    if (!o || typeof o !== 'object') return;
+    if (Array.isArray(o)) { o.forEach(fixKeys); return; }
+    Object.keys(o).forEach(k => {
+      let nk = k;
+      if (/[.$#\[\]\/]/.test(k)) { nk = k.replace(/#/g, SLOT_SEP).replace(/[.$\[\]\/]/g, '_'); if (o[nk] === undefined) o[nk] = o[k]; delete o[k]; }
+      fixKeys(o[nk]);
+    });
+  })(state);
   if (!state.invPcs) state.invPcs = {};
   if (!state.dispo2) state.dispo2 = {};
   (state.cuts||[]).forEach(c => { if (!c.kind && c.name !== 'Fleischkäse') c.kind = (c.id==='hkf' || c.name==='Hackfleisch') ? 'ausgleich' : (['brt','gsn','vor','plz'].includes(c.id) ? 'viel' : 'edel'); });
@@ -1175,10 +1185,12 @@ function orderedTotal(customerId, animalId){
 // Mehrere Pakete pro Bestellung: Lieferung + Zahlung beim Kunden, in Dispo wird jedes Paket separat verteilt.
 // Slot-ID Paket 1 = customerId (Alt-Daten bleiben gültig), Paket 2..n = customerId#2..#n
 function pkgCountOf(o){ return Math.max(1, Math.round(Number(o && o.pkgCount || 1))); }
-function slotCust(slotId){ return String(slotId).split('#')[0]; }
-function slotNo(slotId){ const p = String(slotId).split('#'); return p.length>1 ? Number(p[1]) : 1; }
-function isCustSlot(key, customerId, animalId){ if (key === customerId) return true; if (!key.startsWith(customerId + '#')) return false; return slotNo(key) <= pkgCountOf(orderFor(customerId, animalId)); }
-function dispoSlotIds(ords){ const ids = []; ords.forEach(o => { const n = pkgCountOf(o); for (let i=1;i<=n;i++) ids.push(i===1 ? o.customerId : o.customerId+'#'+i); }); return ids; }
+// Paket-Kennung: "Kunde~2". Firebase verbietet . $ # [ ] / in Schlüsseln - darum "~" statt (früher) "#".
+const SLOT_SEP = '~';
+function slotCust(slotId){ return String(slotId).split(/[~#]/)[0]; }
+function slotNo(slotId){ const p = String(slotId).split(/[~#]/); return p.length>1 ? Number(p[1]) : 1; }
+function isCustSlot(key, customerId, animalId){ if (key === customerId) return true; if (!key.startsWith(customerId + SLOT_SEP) && !key.startsWith(customerId + '#')) return false; return slotNo(key) <= pkgCountOf(orderFor(customerId, animalId)); }
+function dispoSlotIds(ords){ const ids = []; ords.forEach(o => { const n = pkgCountOf(o); for (let i=1;i<=n;i++) ids.push(i===1 ? o.customerId : o.customerId+SLOT_SEP+i); }); return ids; }
 function slotOrderedKg(slotId, animalId){ const o = orderFor(slotCust(slotId), animalId); return (o && o.status===ORDER_STATUS.ORDERED) ? Number(o.orderedKg||0)/pkgCountOf(o) : 0; }
 function slotLabel(slotId, animalId){ const cu = customerById(slotCust(slotId)); const o = orderFor(slotCust(slotId), animalId); const n = pkgCountOf(o); return (cu?cu.name:'?') + (n>1 ? ' · Paket '+slotNo(slotId)+'/'+n : ''); }
 function pkgText(o){ const n = pkgCountOf(o); return n>1 ? n+'× '+fmt(Number(o.orderedKg||0)/n)+' kg' : fmt(o.orderedKg)+' kg'; }
