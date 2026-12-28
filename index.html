@@ -1558,6 +1558,20 @@ function renderModal(){
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.modal) closeModal(); });
 // Zahlenfelder: beim Hineinklicken/Tabben den ganzen Inhalt markieren, damit man direkt überschreiben kann
+// Passwort-Manager / Autofill-Symbole in allen Eingabefeldern ausblenden (ausser dem Login)
+function noAutofill(root){
+  (root || document).querySelectorAll('input:not([data-af]), textarea:not([data-af])').forEach(el => {
+    el.setAttribute('data-af', '1');
+    if (el.type === 'password' || el.type === 'email' || el.closest('#loginOverlay')) return;
+    el.setAttribute('autocomplete', 'off');
+    el.setAttribute('data-lpignore', 'true');
+    el.setAttribute('data-1p-ignore', 'true');
+    el.setAttribute('data-bwignore', 'true');
+    el.setAttribute('data-form-type', 'other');
+  });
+}
+new MutationObserver(() => noAutofill()).observe(document.documentElement, {childList: true, subtree: true});
+noAutofill();
 // Markierten Text nie per Ziehen in ein anderes Feld verschieben
 document.addEventListener('dragstart', e => { const t = e.target; if (t && (t.nodeType === 3 || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) e.preventDefault(); }, true);
 document.addEventListener('drop', e => { const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) e.preventDefault(); }, true);
@@ -2326,11 +2340,15 @@ function edelAll(aid, slots){
     let n = pcsEff(aid,c) - slots.reduce((t,s)=>t+out[c][s],0);
     if (n <= 0 || !free.length) return;
     const ordFree = free.reduce((t,s)=>t+ord[s],0);
-    const fair = {}, miss = {}; free.forEach(s => { fair[s] = Math.max(1, Math.round(pcsEff(aid,c)*ord[s]/ordFree)); miss[s] = missScore(slotCust(s), c, aid); });
+    const fair = {}, miss = {}; free.forEach(s => { fair[s] = pcsEff(aid,c)*ord[s]/ordFree; miss[s] = missScore(slotCust(s), c, aid); });
     for (; n > 0; n--) {
       let best = null, bv = -Infinity;
       free.forEach(s => {
-        const v = (out[c][s] < fair[s] ? 1e6 : 0) + miss[s]*1e3 + (E*ord[s]/O - got[s]);
+        // Rückstand in kg gegenüber dem fairen Edel-Anteil (Bestellung x Edel-Quote)
+        let v = (E*ord[s]/O - got[s]);
+        if (out[c][s] + 1 > fair[s]) v -= avg * (out[c][s] + 1 - fair[s]);   // nicht mehr als den eigenen Anteil an dieser Sorte
+        if (out[c][s] === 0) v += 0.25 * avg;                                  // leichte Bevorzugung: Vielfalt
+        v += miss[s] * avg;                                                    // ging letztes Mal leer aus
         if (v > bv) { bv = v; best = s; }
       });
       out[c][best]++; got[best] += avg;
@@ -2462,7 +2480,7 @@ function renderDispo(){
 
   // ---- Zelle: Vorschlag (grau, kursiv) / bestätigt oder geändert (schwarz, grüner Rand) ----
   const cell = (kind, c, s, val, fixed) =>
-    `<input type="text" inputmode="numeric" autocomplete="off" class="mono d2Cell ${fixed?'d2-fixed':'d2-prop'}" data-kind="${kind}" data-cut="${c}" data-slot="${s}" value="${val}" title="${fixed?'bestätigt':'Vorschlag - anklicken zum Bestätigen'}">`;
+    `<input type="text" inputmode="numeric" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" name="d2c" class="mono d2Cell ${fixed?'d2-fixed':'d2-prop'}" data-kind="${kind}" data-cut="${c}" data-slot="${s}" value="${val}" title="${fixed?'bestätigt':'Vorschlag - anklicken zum Bestätigen'}">`;
   const noCell = `<span class="d2-x" title="Will nicht">✕</span>`;
   const isFixedEdel = (c, s) => numSet(((d.edel[c])||{})[s]);
   const isFixedViel = (c, s) => numSet(((d.viel[c])||{})[s]);
@@ -2483,7 +2501,7 @@ function renderDispo(){
       }).join('');
       const kgv = d.edelKg[s];
       return `<tr><td class="d2-name">${escapeHtml(slotLabel(s, aid))}</td><td class="mono ta-r">${fmt(slotOrderedKg(s,aid))}</td>${cells}
-        <td class="ta-c"><input type="text" inputmode="decimal" autocomplete="off" class="mono d2Kg ${numSet(kgv)?'d2-fixed':''}" data-field="edelKg" data-slot="${s}" value="${numSet(kgv)?kgv:''}" placeholder="≈ ${fmt(plan.edelEst[s]||0)}"></td></tr>`;
+        <td class="ta-c"><input type="text" inputmode="decimal" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" name="d2k" class="mono d2Kg ${numSet(kgv)?'d2-fixed':''}" data-field="edelKg" data-slot="${s}" value="${numSet(kgv)?kgv:''}" placeholder="≈ ${fmt(plan.edelEst[s]||0)}"></td></tr>`;
     }).join('');
     const foot = eCuts.map(c => { const sum = slots.reduce((t,s)=>t+((eAll[c]||{})[s]||0),0), n = pcsEff(aid,c); return `<td class="ta-c mono ${sum!==n?'d2-bad':''}">${sum}/${n}</td>`; }).join('');
     const weighed = slots.filter(s => numSet(d.edelKg[s])).length;
@@ -2555,7 +2573,7 @@ function renderDispo(){
         }
         return `<tr><td class="d2-name">${escapeHtml(slotLabel(s, aid))}</td><td class="mono ta-r">${fmt(ord)}</td>
           <td class="ta-c d2-td">${cell('fk', 'fk', s, fkSlotCount(s, aid), fkFixed)}</td>
-          <td class="ta-c"><input type="text" inputmode="decimal" autocomplete="off" class="mono d2Kg ${numSet(e)?'d2-fixed':''}" data-field="endKg" data-slot="${s}" value="${numSet(e)?e:''}" placeholder="kg"></td>
+          <td class="ta-c"><input type="text" inputmode="decimal" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" name="d2k" class="mono d2Kg ${numSet(e)?'d2-fixed':''}" data-field="endKg" data-slot="${s}" value="${numSet(e)?e:''}" placeholder="kg"></td>
           <td class="ta-r">${dev}</td></tr>`;
       }).join('');
       const weighed = slots.filter(s => numSet(d.endKg[s])).length;
