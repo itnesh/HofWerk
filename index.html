@@ -215,6 +215,8 @@
   .d2-table .d2-name{white-space:nowrap;font-weight:600;}
   .d2Nr{display:block;margin:4px auto 0;width:58px !important;min-height:26px !important;height:26px;padding:2px 4px !important;font-size:12px !important;text-align:center;border-radius:8px !important;}
   .dnd-nums{font-size:12px;font-weight:700;color:#7A5A00;margin-top:2px;white-space:normal;}
+  .d2Nr.d2-nr-bad{background:#FDECEC !important;color:#C0392B !important;box-shadow:0 0 0 2px #E57373 !important;font-weight:700;}
+  .d2Nr.d2-nr-miss{box-shadow:0 0 0 2px #F0B36A !important;}
   .d2-fk{font-weight:700;color:#B5541A;}
   .d2-table input.d2-end{width:84px;font-weight:700;}
   .d2-gap{color:#B5541A;font-weight:700;}
@@ -2350,6 +2352,17 @@ function edelAll(aid, slots){
 }
 // Edelstücke, die ein Kunde beim letzten abgeschlossenen Tier (Cut) bekommen hat: {Sorte: Stück, __avail: {Sorte: true}}
 // Nummern nummerierter Stücke (z.B. Läberli) einer Bestellung, z.B. "Läberli Nr. 4, 5, 6"
+// "1,2,3" / "1 2 3" / "4-6" -> [1,2,3] bzw. [4,5,6]
+function parseNums(str){
+  const out = [];
+  String(str||'').split(/[,;\s]+/).filter(Boolean).forEach(part => {
+    const m = part.match(/^(\d+)\s*-\s*(\d+)$/);
+    if (m) { let a = +m[1], b = +m[2]; if (a > b) [a,b] = [b,a]; if (b - a < 200) for (let i=a;i<=b;i++) out.push(i); }
+    else if (/^\d+$/.test(part)) out.push(+part);
+    else out.push(NaN);
+  });
+  return out;
+}
 function cutNumsText(o){
   const d = ((state.dispo2||{})[o.animalId]||{}).nums; if (!d) return '';
   const sl = dispoSlotIds([o]);
@@ -2535,6 +2548,7 @@ function renderDispo(){
         <tbody>${rows}</tbody>
         <tfoot><tr><td>Verteilt</td><td></td>${foot}<td class="ta-c d2-sub">${weighed}/${slots.length} gewogen</td></tr></tfoot>
       </table></div>
+      <div class="warn" id="d2NrWarn" style="display:none;margin-top:10px;"></div>
       <div class="d2-actions">
         <button class="btn btn-ghost btn-sm" id="d2ResetEdel">↺ Vorschläge neu</button>
         ${d.edelDone ? `<button class="btn btn-ghost btn-sm" id="d2EdelOpen">Cut aufheben</button><button class="btn btn-navy" id="d2GoViel">Weiter zu Vielstücke ›</button>`
@@ -2606,6 +2620,7 @@ function renderDispo(){
     });
     el.querySelectorAll('[data-foot]').forEach(td => { const c = td.dataset.foot; const sum = slots0.reduce((t,sl)=>t+((eA[c]||{})[sl]||0),0), n = pcsEff(aid,c); td.textContent = sum+'/'+n; td.classList.toggle('d2-bad', sum!==n); });
     el.querySelectorAll('.d2Kg[data-field="edelKg"]').forEach(x => { x.placeholder = '≈ ' + fmt(pl.edelEst[x.dataset.slot]||0); });
+    checkNums();
   };
   const refreshEnd = () => {
     let tot = 0, cnt = 0;
@@ -2647,10 +2662,40 @@ function renderDispo(){
       commitOnBlur();
     });
   });
+  // Nummern prüfen: jede Nummer nur einmal, Anzahl Nummern = Anzahl Stück des Kunden
+  const checkNums = () => {
+    const issues = [];
+    el.querySelectorAll('[data-nrcol]').forEach(x => x.remove());
+    [...new Set([...el.querySelectorAll('.d2Nr')].map(x => x.dataset.cut))].forEach(c => {
+      const fields = [...el.querySelectorAll(`.d2Nr[data-cut="${c}"]`)];
+      const seen = {};
+      fields.forEach(f => parseNums(f.value).forEach(n => { if (!isNaN(n)) seen[n] = (seen[n]||0) + 1; }));
+      fields.forEach(f => {
+        const sl = f.dataset.slot;
+        const cellEl = el.querySelector(`.d2Cell[data-kind="edel"][data-cut="${c}"][data-slot="${sl}"]`);
+        const pcs = cellEl ? Math.max(0, Math.round(Number(cellEl.value)||0)) : 0;
+        const nums = parseNums(f.value), msg = [];
+        if (nums.some(isNaN)) msg.push('ungültige Eingabe');
+        const dup = nums.filter(n => !isNaN(n) && seen[n] > 1);
+        if (dup.length) msg.push('doppelt vergeben: ' + [...new Set(dup)].join(', '));
+        if (f.value.trim() && nums.length !== pcs) msg.push(nums.length + ' Nummern, aber ' + pcs + ' Stück');
+        if (!f.value.trim() && pcs > 0) msg.push('Nummern fehlen');
+        const bad = msg.length > 0 && (f.value.trim() || pcs > 0);
+        f.classList.toggle('d2-nr-bad', bad && !!f.value.trim());
+        f.classList.toggle('d2-nr-miss', bad && !f.value.trim());
+        f.title = bad ? msg.join(' · ') : '';
+        if (bad && f.value.trim()) issues.push(escapeHtml(slotLabel(sl, aid)) + ' (' + cutName(c) + '): ' + msg.join(', '));
+      });
+    });
+    const box = el.querySelector('#d2NrWarn');
+    if (box) { box.innerHTML = issues.length ? '⚠ ' + issues.join('<br>⚠ ') : ''; box.style.display = issues.length ? '' : 'none'; }
+    return issues.length;
+  };
   el.querySelectorAll('.d2Nr').forEach(inp => {
-    inp.addEventListener('input', e => { const t = e.target, c = t.dataset.cut, sl = t.dataset.slot; if (!d.nums[c]) d.nums[c] = {}; const v = t.value.trim(); if (v) d.nums[c][sl] = v; else delete d.nums[c][sl]; commitTyping(); });
+    inp.addEventListener('input', e => { const t = e.target, c = t.dataset.cut, sl = t.dataset.slot; if (!d.nums[c]) d.nums[c] = {}; const v = t.value.trim(); if (v) d.nums[c][sl] = v; else delete d.nums[c][sl]; checkNums(); commitTyping(); });
     inp.addEventListener('blur', commitOnBlur);
   });
+  checkNums();
   el.querySelectorAll('.d2Kg').forEach(inp => {
     inp.addEventListener('input', e => {
       const t = e.target, f = t.dataset.field, s = t.dataset.slot, v = t.value.trim().replace(',', '.');
@@ -2664,6 +2709,7 @@ function renderDispo(){
   const on = (id, fn) => { const b = document.getElementById(id); if (b) b.addEventListener('click', fn); };
   on('d2ResetEdel', () => { if (!confirm('Alle Bestätigungen und Änderungen bei den Edelstücken löschen und neu vorschlagen?')) return; d.edel = {}; d.edelDone = false; commit(); });
   on('d2EdelCut', () => {
+    if (checkNums() && !confirm('Bei den Nummern gibt es Fehler (doppelt oder falsche Anzahl). Trotzdem abschliessen?')) return;
     const missing = slots.filter(s => !numSet(d.edelKg[s])).length;
     if (missing && !confirm(missing + ' Kunden haben noch kein Edel-Gewicht. Für sie wird mit dem Durchschnittsgewicht gerechnet. Trotzdem abschliessen?')) return;
     eCuts.forEach(c => { const cnt = eAll[c] || {}; d.edel[c] = {}; slots.forEach(s => d.edel[c][s] = cnt[s]||0); });
